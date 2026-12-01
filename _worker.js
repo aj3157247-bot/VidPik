@@ -820,52 +820,90 @@ export default {
         return json({ error: "ارتباط با منبع پخش ویدیو ناموفق بود." }, 502);
       }
     }
+    // Shared helpers for the download endpoints (block-scoped inside fetch()).
+    const dlExt = type => /webm/i.test(type) ? "webm" : /quicktime/i.test(type) ? "mov" : "mp4";
+    const dlSafeName = raw => String(raw || "VidPik-video").replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 100) || "VidPik-video";
+    const dlUpstreamHeaders = (range) => ({
+      "accept": "video/*, application/octet-stream;q=0.9, */*;q=0.8",
+      "origin": "https://www.aparat.com",
+      "referer": "https://www.aparat.com/",
+      "user-agent": FETCH_UA,
+      ...(range ? { "range": range } : {})
+    });
+
+    // Preflight for native downloads: confirms the link is a real single file (not HLS, not an HTML page)
+    // and reports its size BEFORE the phone's download manager is asked to save anything.
+    if (url.pathname === "/api/info") {
+      if (request.method !== "GET") return json({ ok: false, error: "فقط GET پذیرفته می‌شود." }, 405);
+      const raw = url.searchParams.get("url");
+      if (!raw || raw.length > 4096 || !safeMediaUrl(raw)) return json({ ok: false, error: "لینک مستقیم و معتبر فایل ویدیویی آپارات لازم است." }, 400);
+      if (HLS_RE.test(raw)) return json({ ok: false, hls: true, error: "این کیفیت به‌صورت بخش‌بخش (HLS) است و فایل یکپارچه ندارد. کیفیت دیگری را امتحان کن." }, 415);
+      try {
+        const upstream = await fetch(raw, { method: "GET", headers: dlUpstreamHeaders("bytes=0-0"), redirect: "follow" });
+        try { await upstream.body?.cancel(); } catch {}
+        if (!safeMediaUrl(upstream.url || raw)) return json({ ok: false, error: "سرور فایل به دامنهٔ تأییدنشده هدایت شد." }, 502);
+        if (!upstream.ok && upstream.status !== 206) return json({ ok: false, error: "دریافت فایل ناموفق بود (HTTP " + upstream.status + ")." }, 502);
+        const type = (upstream.headers.get("content-type") || "").toLowerCase();
+        if (/mpegurl/.test(type)) return json({ ok: false, hls: true, error: "این کیفیت فایل یکپارچه ندارد. کیفیت دیگری را امتحان کن." }, 415);
+        if (type.includes("text/html") || type.includes("application/json")) return json({ ok: false, error: "منبع به‌جای فایل ویدیو، صفحهٔ وب برگرداند؛ این کیفیت قابل دانلود نیست." }, 502);
+        const contentRange = upstream.headers.get("content-range") || "";
+        const match = contentRange.match(/\/(\d+)\s*$/);
+        const size = match ? Number(match[1]) : (upstream.status === 206 ? 0 : Number(upstream.headers.get("content-length")) || 0);
+        return json({ ok: true, size, type: type || "video/mp4", extension: dlExt(type), fileName: dlSafeName(url.searchParams.get("name")) });
+      } catch {
+        return json({ ok: false, error: "اتصال با منبع فایل برقرار نشد. دوباره تلاش کن." }, 502);
+      }
+    }
+
     // Download only verified public Aparat media URLs; never return the app's HTML page as a download.
+    // dl=1 = phone/browser download: always the complete file (never a partial Range response),
+    // with a real file name and an honest Content-Length so the download manager can show progress.
     if (url.pathname === "/api/download") {
-      if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "فقط GET و HEAD پذیرفته می‌شود." }, 405);
+      if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "فقط درخواست GET و HEAD پذیرفته می‌شود." }, 405);
       const raw = url.searchParams.get("url");
       if (!raw || raw.length > 4096 || !safeMediaUrl(raw)) {
         return json({ error: "لینک مستقیم و معتبر فایل ویدیویی آپارات لازم است." }, 400);
       }
-      await recordEvent(env,"download",request);
+      if (HLS_RE.test(raw)) return json({ error: "این کیفیت فایل یکپارچه ندارد (HLS). کیفیت دیگری را امتحان کن." }, 415);
+      const nativeSave = url.searchParams.get("dl") === "1";
+      const fileName = dlSafeName(url.searchParams.get("name") || ("VidPik-" + (url.searchParams.get("quality") || "video")));
+      await recordEvent(env, "download", request);
       try {
         const upstream = await fetch(raw, {
           method: request.method,
-          headers: {
-            "accept": "video/*, application/octet-stream;q=0.9, */*;q=0.8",
-            "origin": "https://www.aparat.com",
-            "referer": "https://www.aparat.com/",
-            "user-agent": FETCH_UA,
-            ...(request.headers.has("range") ? { "range": request.headers.get("range") } : {})
-          },
+          headers: dlUpstreamHeaders(!nativeSave && request.headers.has("range") ? request.headers.get("range") : ""),
           redirect: "follow"
         });
-        // Check the final URL as well, in case the media host redirected elsewhere.
         if (!safeMediaUrl(upstream.url || raw)) {
           return json({ error: "سرور فایل به دامنهٔ تأییدنشده هدایت شد؛ دانلود متوقف شد." }, 502);
         }
         if (!upstream.ok && upstream.status !== 206) {
           return json({ error: "دریافت فایل ویدیو ناموفق بود (HTTP " + upstream.status + ")." }, 502);
         }
+        if (nativeSave && upstream.status === 206) {
+          try { await upstream.body?.cancel(); } catch {}
+          return json({ error: "منبع فقط یک بخش از فایل را برگرداند؛ دانلود کامل ممکن نشد. دوباره تلاش کن." }, 502);
+        }
         const contentType = (upstream.headers.get("content-type") || "").toLowerCase();
         if (contentType.includes("text/html") || contentType.includes("application/json")) {
-          return json({ error: "سایت منبع به‌جای فایل ویدیو، صفحهٔ وب برگرداند. این ویدیو لینک دانلود مستقیم قابل‌دسترسی ندارد." }, 502);
+          return json({ error: "سایت منبع به‌جای فایل ویدیو، صفحهٔ وب برگرداند. این کیفیت قابل دانلود نیست." }, 502);
         }
-        const extension = /webm/i.test(contentType) ? "webm" : /quicktime/i.test(contentType) ? "mov" : "mp4";
-        const disposition = `attachment; filename="VidPik-video.${extension}"`;
+        if (/mpegurl/.test(contentType)) return json({ error: "این کیفیت فایل یکپارچه ندارد (HLS)." }, 415);
+        const ext = dlExt(contentType);
+        const ascii = fileName.replace(/[^\x20-\x7e]/g, "_").replace(/"/g, "'");
         const headers = new Headers({
           "content-type": contentType || "application/octet-stream",
-          "content-disposition": disposition,
+          "content-disposition": `attachment; filename="${ascii}.${ext}"; filename*=UTF-8''${encodeURIComponent(fileName)}.${ext}`,
           "cache-control": "no-store, no-transform",
           "x-content-type-options": "nosniff",
-          "accept-ranges": upstream.headers.get("accept-ranges") || "bytes"
+          "accept-ranges": nativeSave ? "none" : (upstream.headers.get("accept-ranges") || "bytes")
         });
-        for (const name of ["content-length", "accept-ranges", "content-range"]) {
+        for (const name of ["content-length", "content-range"]) {
           const value = upstream.headers.get(name);
-          if (value) headers.set(name, value);
+          if (value && !(nativeSave && name === "content-range")) headers.set(name, value);
         }
         return new Response(request.method === "HEAD" ? null : upstream.body, {
-          status: upstream.status,
+          status: nativeSave ? 200 : upstream.status,
           headers
         });
       } catch (error) {

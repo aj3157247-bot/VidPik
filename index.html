@@ -110,6 +110,73 @@ body{background:radial-gradient(ellipse at 85% 0%,#eeeaff 0,transparent 32%),lin
 .feedback-replies{display:grid;gap:9px;margin-top:13px}.feedback-reply-card{border:1px solid var(--line);border-radius:13px;padding:12px;background:#fafaff}.feedback-reply-card strong{font-size:12px}.feedback-reply-card p{white-space:pre-wrap}.feedback-reply-card .admin-reply{background:#f0edff;color:#4e43a5;border-radius:10px;padding:10px}
 .ad-slot{margin-top:18px;margin-bottom:5px}
 @media(max-width:430px){.more-links{grid-template-columns:1fr 1fr}.bottom-nav{grid-template-columns:repeat(3,1fr)}}
+
+/* ===== VidPik v2 UI ===== */
+body{background:radial-gradient(1200px 500px at 100% -10%,#e7e8ff 0,transparent 60%),radial-gradient(900px 400px at -10% 10%,#f1e8ff 0,transparent 55%),var(--bg);padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+.panel{border-radius:26px;box-shadow:0 18px 50px #27345b12;border-color:#eceef7}
+.panel-icon{background:linear-gradient(140deg,#eceeff,#f6efff);box-shadow:inset 0 0 0 1px #e3e5ff}
+.logo{box-shadow:0 10px 26px #5a5ce240}
+.primary-btn{box-shadow:0 8px 20px #5a5ce233;transition:transform .15s,box-shadow .15s}
+.primary-btn:active{transform:scale(.97);box-shadow:0 4px 10px #5a5ce233}
+.secondary-btn{transition:background .15s,transform .15s}.secondary-btn:active{transform:scale(.97)}
+.text-input:focus,.searchbox:focus-within{border-color:#8f90ff;box-shadow:0 0 0 4px #7778ff1f}
+.searchbox{border-radius:22px;box-shadow:0 16px 44px #343c681a}
+.result-item{border-radius:20px;border-color:#eceef7;box-shadow:0 8px 24px #27345b0a;transition:transform .15s,box-shadow .15s}
+.result-item:active{transform:scale(.99)}
+.thumb{border-radius:14px;box-shadow:0 6px 16px #0000001a}
+.player,.aparat-frame{border-radius:20px;box-shadow:0 14px 36px #0c102033}
+.quality-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.quality-button{background:linear-gradient(145deg,#f6f6ff,#eeeeff);border:1px solid #dfe0ff;border-radius:16px;padding:14px 8px;font-size:13px;font-weight:800;box-shadow:0 6px 16px #5a5ce214;transition:transform .15s,box-shadow .15s}
+.quality-button:active{transform:scale(.96)}
+.bottom-nav{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));padding:6px;border-radius:24px;grid-template-columns:repeat(4,1fr);background:#ffffffe6;border:1px solid #e8eaf5;box-shadow:0 18px 50px #27345b2e}
+.nav-button{border-radius:18px;padding:9px 2px 7px;position:relative;transition:background .2s,color .2s}
+.nav-button.active{background:linear-gradient(145deg,#ececff,#f4eeff)}
+.nav-badge{position:absolute;top:3px;inset-inline-end:18%;min-width:17px;height:17px;border-radius:99px;background:#ff5a6b;color:#fff;font-size:10px;font-weight:800;display:none;place-items:center;padding:0 4px;box-shadow:0 0 0 2px #fff}
+.nav-badge.show{display:grid}
+.toast{bottom:112px;border-radius:16px;background:#1d2236f2;backdrop-filter:blur(10px)}
+
+/* downloads page */
+.dl-hero{position:relative;overflow:hidden;border-radius:26px;padding:20px;color:#fff;margin-top:17px;background:linear-gradient(135deg,#4f51d8 0,#7a5cff 55%,#a56bff 100%);box-shadow:0 20px 50px #5a5ce240}
+.dl-hero:before,.dl-hero:after{content:"";position:absolute;border-radius:50%;background:#ffffff1c}
+.dl-hero:before{width:170px;height:170px;top:-70px;left:-50px}.dl-hero:after{width:110px;height:110px;bottom:-45px;right:-25px}
+.dl-hero h2{margin:0;font-size:20px;position:relative}.dl-hero p{margin:6px 0 0;font-size:12px;opacity:.88;line-height:1.9;position:relative}
+.dl-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;position:relative}
+.dl-stat{background:#ffffff26;border:1px solid #ffffff30;border-radius:16px;padding:11px 12px;backdrop-filter:blur(6px)}
+.dl-stat b{display:block;font-size:20px;line-height:1.3}.dl-stat span{font-size:11px;opacity:.85}
+.dl-tip{display:flex;gap:10px;align-items:flex-start;background:#fff;border:1px solid #e9e9ff;border-radius:18px;padding:13px;margin-top:14px;font-size:12px;line-height:2;color:#59627a;box-shadow:0 8px 22px #27345b0a}
+.dl-tip i{font-style:normal;font-size:20px}
+.dl-card{display:flex;gap:12px;background:#fff;border:1px solid #eceef7;border-radius:20px;padding:11px;box-shadow:0 10px 28px #27345b0d;animation:fade .25s ease}
+.dl-thumb{width:96px;flex:0 0 96px;aspect-ratio:16/10;border-radius:14px;background:linear-gradient(135deg,#e9eaff,#f4ecff);display:grid;place-items:center;font-size:26px;color:#7a7cf0;overflow:hidden;position:relative}
+.dl-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.dl-body{min-width:0;flex:1}
+.dl-title{font-size:13px;font-weight:800;line-height:1.8;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.dl-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.dl-chip{font-size:10.5px;font-weight:700;padding:4px 9px;border-radius:99px;background:#f1f2f9;color:#68728a}
+.dl-chip.ok{background:#e8f8ef;color:#1f8f57}.dl-chip.q{background:#eeeeff;color:#4a4cc8}
+.dl-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.dl-actions button{font-size:11.5px;padding:8px 11px;border-radius:11px}
+.dl-empty{text-align:center;padding:38px 14px;color:var(--muted);font-size:13px;line-height:2.1;background:#fff;border:1px dashed #d9dcf3;border-radius:22px}
+.dl-empty .big{font-size:42px;display:block;margin-bottom:6px;filter:drop-shadow(0 8px 14px #5a5ce233)}
+
+/* download sheet */
+.dl-sheet{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-end;justify-content:center;background:#0f1424a6;backdrop-filter:blur(4px);animation:dlfade .2s ease}
+.dl-sheet[hidden]{display:none}
+@keyframes dlfade{from{opacity:0}to{opacity:1}}@keyframes dlup{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+.dl-sheet-card{width:min(520px,100%);background:#fff;border-radius:28px 28px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));text-align:center;animation:dlup .28s cubic-bezier(.2,.9,.3,1);box-shadow:0 -20px 60px #0004}
+.dl-sheet-grip{width:44px;height:5px;border-radius:9px;background:#dfe2ef;margin:-8px auto 14px}
+.dl-sheet-icon{width:74px;height:74px;margin:0 auto 12px;border-radius:24px;display:grid;place-items:center;font-size:34px;background:linear-gradient(140deg,#eceeff,#f5eeff);color:#5a5ce2;box-shadow:0 12px 30px #5a5ce233}
+.dl-sheet.ok .dl-sheet-icon{background:linear-gradient(140deg,#e3f8ec,#d4f4e2);color:#1f9d5d;box-shadow:0 12px 30px #1f9d5d33}
+.dl-sheet.err .dl-sheet-icon{background:linear-gradient(140deg,#ffecee,#ffe0e4);color:#d94a58;box-shadow:0 12px 30px #d94a5833}
+.dl-sheet h3{margin:0;font-size:17px}.dl-sheet p{margin:8px 0 0;color:var(--muted);font-size:12.5px;line-height:2;overflow-wrap:anywhere}
+.dl-sheet-file{margin-top:12px;background:#f6f7fd;border-radius:14px;padding:10px 12px;font-size:12px;font-weight:700;line-height:1.8;overflow-wrap:anywhere}
+.dl-bar{height:7px;border-radius:9px;background:#eceeff;overflow:hidden;margin-top:16px}
+.dl-bar i{display:block;height:100%;width:40%;border-radius:9px;background:linear-gradient(90deg,#5a5ce2,#a56bff);animation:dlbar 1.1s ease-in-out infinite}
+.dl-sheet.ok .dl-bar i,.dl-sheet.err .dl-bar i{animation:none;width:100%}
+.dl-sheet.err .dl-bar i{background:#ff8a96}.dl-sheet.ok .dl-bar i{background:linear-gradient(90deg,#27b26c,#5fd69a)}
+@keyframes dlbar{0%{transform:translateX(120%)}100%{transform:translateX(-260%)}}
+.dl-sheet-actions{display:grid;gap:9px;margin-top:18px}
+.dl-sheet-actions .primary-btn{padding:15px;font-size:14px;border-radius:16px}.dl-sheet-actions .secondary-btn{padding:13px;border-radius:16px}
+.dl-sheet-actions [hidden]{display:none}
 </style></head>
 <body><main class="shell">
 <header class="topbar"><a class="brand" href="#top" id="brandHome" aria-label="VidPik صفحه اصلی"><div class="logo">▶</div><div><div class="brand-name">Vid<span>Pik</span></div><div class="tagline">جست‌وجو، تماشا، دانلود</div></div></a><div class="top-actions"><button class="install-small" id="openInstall" type="button">＋ نصب اپ</button><button class="icon-button" id="menuButton" type="button" aria-label="منوی بیشتر" aria-expanded="false">☰</button><div class="more-menu" id="moreMenu"><button type="button" data-menu-tab="linkSection">↗ لینک ویدیو</button><button type="button" data-menu-tab="searchSection">⌕ جست‌وجوی فیلم</button><button type="button" data-menu-tab="moreSection">☰ بیشتر و دانلودهای من</button><button type="button" id="menuInstall">＋ راهنمای نصب اپ</button></div></div></header>
@@ -147,7 +214,7 @@ body{background:radial-gradient(ellipse at 85% 0%,#eeeaff 0,transparent 32%),lin
 <a href="#moreInstall" data-more-scroll="moreInstall">دانلود و نصب اپلیکیشن</a>
 <a href="#feedback" data-more-scroll="feedback">نظرات و پیشنهادها درباره VidPik</a>
 <a href="#improve" data-more-scroll="improve">کمک به بهبود سایت و اپلیکیشن</a>
-<a href="#downloadsList" data-more-scroll="downloadsList">دانلودهای من</a>
+<a href="#downloads" data-go-downloads="1">⇩ دانلودهای من</a>
 <a href="#faq" data-more-scroll="faq">پرسش‌های متداول</a>
 </div>
 <div class="more-content" id="moreInstall"><h3>دانلود و نصب اپلیکیشن</h3><p>برای نصب VidPik روی صفحه اصلی موبایل، راهنمای نصب را باز کن.</p><button class="primary-btn" type="button" id="moreInstallButton">＋ راهنمای نصب اپلیکیشن</button></div><div class="more-content" id="support"><h3>پشتیبانی و ارتباط با ما</h3><p>اگر در پخش، جست‌وجو یا دانلود مشکل داری، از فرم بازخورد پایین همین صفحه پیام بفرست.</p></div>
@@ -162,9 +229,20 @@ body{background:radial-gradient(ellipse at 85% 0%,#eeeaff 0,transparent 32%),lin
 <label class="field-label" for="feedbackMessage">پیام تو</label><textarea id="feedbackMessage" class="text-input" maxlength="2000" required placeholder="نظر یا مشکل خود را بنویس…"></textarea>
 <button class="primary-btn" type="submit" id="feedbackSubmit">ارسال پیام</button><div id="feedbackStatus" class="status" role="status"></div></form>
 <div id="myFeedbackReplies" class="feedback-replies"></div></div>
-<div class="more-content" id="downloadsPanel"><h3>دانلودهای من</h3><p>سوابق دانلود این دستگاه را ببین، دوباره دریافت کن یا از فهرست حذف کن.</p><div class="app-info" style="margin:0 0 13px"><h3>⚡ دانلود هم‌زمان هوشمند</h3><p>تا ۲ فیلم هم‌زمان دانلود می‌شوند؛ فیلم‌های بعدی خودکار در صف قرار می‌گیرند تا سرعت و حافظه گوشی بهتر مدیریت شود.</p></div><div id="downloadsList" class="downloads-list"></div><button class="secondary-btn" id="clearDownloads" type="button" style="margin-top:13px">پاک‌کردن تمام سوابق</button><p class="status">دانلودهای اندروید با دانلودر خود گوشی انجام می‌شوند؛ این بخش سابقه درخواست را نشان می‌دهد، نه وضعیت قطعی تکمیل فایل.</p></div></section>
+</section>
+<section class="section" id="downloadsSection">
+<div class="dl-hero"><h2>⇩ دانلودهای من</h2><p>همهٔ فیلم‌هایی که از VidPik دانلود کرده‌ای اینجاست. دانلود با دانلودر خود گوشی انجام می‌شود و حتی با بستن برنامه ادامه پیدا می‌کند.</p>
+<div class="dl-stats"><div class="dl-stat"><b id="dlStatCount">۰</b><span>مورد در فهرست</span></div><div class="dl-stat"><b id="dlStatSize">—</b><span>حجم کل (در صورت مشخص‌بودن)</span></div></div></div>
+<div class="dl-tip"><i>📲</i><div>پیشرفت و تکمیل هر دانلود را در <b>اعلان‌های گوشی</b> یا برنامهٔ <b>Downloads / My Files</b> ببین. این صفحه سابقهٔ درخواست‌های تو را نگه می‌دارد تا هر وقت خواستی دوباره دریافتشان کنی.</div></div>
+<div id="downloadsList" class="downloads-list" style="margin-top:14px"></div>
+<button class="secondary-btn" id="clearDownloads" type="button" style="margin-top:14px;width:100%;display:none">🗑 پاک‌کردن تمام سوابق</button>
+</section>
 <div class="footer">🎬 VidPik؛ جستجو کن، تماشا کن، دنیای ویدئو را کشف کن! 💜</div></main>
-<nav class="bottom-nav" aria-label="بخش‌های اصلی"><button class="nav-button" data-tab="searchSection" type="button"><span class="nav-icon">⌕</span><span>جست‌وجو</span></button><button class="nav-button" data-tab="linkSection" type="button"><span class="nav-icon">▶</span><span>لینک ویدیو</span></button><button class="nav-button" data-tab="moreSection" type="button"><span class="nav-icon">☰</span><span>بیشتر</span></button></nav><div id="toast" class="toast" role="status" aria-live="polite"></div>
+<nav class="bottom-nav" aria-label="بخش‌های اصلی"><button class="nav-button" data-tab="searchSection" type="button"><span class="nav-icon">⌕</span><span>جست‌وجو</span></button><button class="nav-button" data-tab="linkSection" type="button"><span class="nav-icon">▶</span><span>لینک ویدیو</span></button><button class="nav-button" data-tab="downloadsSection" type="button"><span class="nav-badge" id="navBadge"></span><span class="nav-icon">⇩</span><span>دانلودها</span></button><button class="nav-button" data-tab="moreSection" type="button"><span class="nav-icon">☰</span><span>بیشتر</span></button></nav><div id="dlSheet" class="dl-sheet" hidden role="dialog" aria-modal="true" aria-live="polite"><div class="dl-sheet-card"><div class="dl-sheet-grip"></div>
+<div class="dl-sheet-icon" id="dlSheetIcon">⇩</div><h3 id="dlSheetTitle"></h3><p id="dlSheetText"></p><div class="dl-sheet-file" id="dlSheetFile" hidden></div>
+<div class="dl-bar"><i></i></div>
+<div class="dl-sheet-actions"><button type="button" class="primary-btn" id="dlSheetGo" hidden>رفتن به صفحهٔ دانلودها ⇩</button><button type="button" class="primary-btn" id="dlSheetRetry" hidden>↻ تلاش دوباره</button><button type="button" class="secondary-btn" id="dlSheetClose">بستن</button></div></div></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script>
 const $=id=>document.getElementById(id);const form=$('videoForm'),urlInput=$('videoUrl'),submitBtn=$('submitBtn'),statusBox=$('status'),result=$('result'),titleBox=$('videoTitle'),uploaderBox=$('uploader'),player=$('videoPlayer'),aparatFrame=$('aparatFrame'),qualities=$('qualities');let lastVideo=null,installPrompt=null;
 player.addEventListener('error',()=>{
@@ -177,19 +255,20 @@ player.addEventListener('error',()=>{
 });
 function toast(message){const t=$('toast');t.textContent=message;t.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.remove('show'),3500)}
 function setStatus(message,error=false){statusBox.textContent=message;statusBox.classList.toggle('error',error)}
-function showTab(id){if(id==='downloadsSection')id='moreSection';document.querySelectorAll('.section').forEach(s=>s.classList.toggle('active',s.id===id));document.querySelectorAll('.nav-button').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));$('top').classList.toggle('home-active',id==='homeSection');$('top').classList.toggle('search-active',id==='searchSection');const homeAd=$('adHome');if(homeAd){homeAd.hidden=id!=='homeSection';homeAd.style.display=id==='homeSection'?'':'none'}if(id==='moreSection')renderDownloads();if(id==='homeSection')loadPublicAds();if(id==='moreSection')loadMyFeedbackReplies();window.scrollTo({top:0,behavior:'smooth'})}
+function showTab(id){document.querySelectorAll('.section').forEach(s=>s.classList.toggle('active',s.id===id));document.querySelectorAll('.nav-button').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));$('top').classList.toggle('home-active',id==='homeSection');$('top').classList.toggle('search-active',id==='searchSection');const homeAd=$('adHome');if(homeAd){homeAd.hidden=id!=='homeSection';homeAd.style.display=id==='homeSection'?'':'none'}if(id==='downloadsSection')renderDownloads();if(id==='homeSection')loadPublicAds();if(id==='moreSection')loadMyFeedbackReplies();window.scrollTo({top:0,behavior:'smooth'})}
 
 function feedbackSessionId(){
   let sid=localStorage.getItem('vp_analytics_sid');
   if(!sid){sid=crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);localStorage.setItem('vp_analytics_sid',sid)}
   return sid;
 }
+async function safeJson(response){const t=await response.text();try{return JSON.parse(t)}catch{return{error:'سرور پاسخ معتبر نداد؛ نسخهٔ جدید سایت (فایل _worker.js) باید منتشر شده باشد.'}}}
 async function loadMyFeedbackReplies(){
   const box=$('myFeedbackReplies');if(!box)return;
   try{
     const sid=feedbackSessionId();
     const response=await fetch('/api/feedback?session='+encodeURIComponent(sid),{cache:'no-store'});
-    const data=await response.json();if(!response.ok)throw new Error(data.error||'دریافت پیام‌ها ناموفق بود.');
+    const data=await safeJson(response);if(!response.ok)throw new Error(data.error||'دریافت پیام‌ها ناموفق بود.');
     box.replaceChildren();
     (data.items||[]).forEach(item=>{
       const card=document.createElement('article');card.className='feedback-reply-card';
@@ -210,7 +289,7 @@ $('feedbackForm').addEventListener('submit',async e=>{
   button.disabled=true;status.textContent='در حال ارسال پیام…';
   try{
     const response=await fetch('/api/feedback',{method:'POST',headers:{'content-type':'application/json','x-vidpik-session':feedbackSessionId()},body:JSON.stringify({type:$('feedbackType').value,name:$('feedbackName').value.trim(),contact:$('feedbackContact').value.trim(),message})});
-    const data=await response.json();if(!response.ok)throw new Error(data.error||'ارسال پیام ناموفق بود.');
+    const data=await safeJson(response);if(!response.ok)throw new Error(data.error||'ارسال پیام ناموفق بود.');
     $('feedbackMessage').value='';status.textContent='پیامت با موفقیت ثبت شد. پاسخ مدیر در همین بخش نمایش داده می‌شود.';
     await loadMyFeedbackReplies();
   }catch(error){status.textContent=error.message||'ارسال پیام ناموفق بود.'}
@@ -229,7 +308,44 @@ function openOfflineDB(){return new Promise((resolve,reject)=>{const request=ind
 function resumeKey(item){let h=2166136261;const v=String(item.source||item.url)+'|'+String(item.quality||'video');for(let i=0;i<v.length;i++){h^=v.charCodeAt(i);h=Math.imul(h,16777619)}return 'vp_resume_'+(h>>>0).toString(36)}
 async function resumeParts(mode,jobId,index,value){const db=await openOfflineDB();return new Promise((resolve,reject)=>{const tx=db.transaction('download_parts',mode==='getAll'?'readonly':'readwrite'),st=tx.objectStore('download_parts');let req,result;if(mode==='getAll'){req=st.getAll();req.onsuccess=()=>{result=(req.result||[]).filter(x=>x.jobId===jobId)}}else if(mode==='put')req=st.put({id:jobId+':'+index,jobId,index,blob:value,updatedAt:Date.now()});else if(mode==='delete')req=st.delete(jobId+':'+index);else if(mode==='clear'){const all=st.getAll();all.onsuccess=()=>{(all.result||[]).filter(x=>x.jobId===jobId).forEach(x=>st.delete(x.id))}}if(req&&mode!=='getAll')req.onerror=()=>reject(req.error||new Error('ذخیره بخش دانلود ناموفق بود.'));tx.oncomplete=()=>{db.close();resolve(result)};tx.onerror=()=>{db.close();reject(tx.error||new Error('خطای ذخیره‌سازی'))}})}
 async function offlineAction(mode,value){const db=await openOfflineDB();return new Promise((resolve,reject)=>{const tx=db.transaction(OFFLINE_STORE,mode==='get'||mode==='all'?'readonly':'readwrite'),store=tx.objectStore(OFFLINE_STORE);let req,result;if(mode==='all')req=store.getAll();else if(mode==='get')req=store.get(value);else if(mode==='delete')req=store.delete(value);else if(mode==='clear')req=store.clear();else if(mode==='put')req=store.put(value);if(req){req.onsuccess=()=>{result=req.result};req.onerror=()=>{db.close();reject(req.error||new Error('خطا در ذخیره‌سازی'))}}tx.oncomplete=()=>{db.close();resolve(result)};tx.onerror=()=>{db.close();reject(tx.error||new Error('خطا در ذخیره‌سازی'))};tx.onabort=()=>{db.close();reject(tx.error||new Error('ذخیره‌سازی لغو شد.'))}})}
-async function renderDownloads(){const box=$('downloadsList');box.replaceChildren();try{let localList=[];try{localList=await offlineAction('all')}catch{}const nativeList=readNativeHistory();const list=[...localList.map(x=>({...x,kind:'saved'})),...nativeList.map(x=>({...x,kind:'native'}))];$('clearDownloads').style.display=list.length?'inline-block':'none';if(!list.length){box.innerHTML='<div class=\"empty\"><div class=\"empty-icon\">⇩</div>هنوز سابقه‌ای وجود ندارد.<br>پس از درخواست دانلود، سابقه آن در این بخش ثبت می‌شود.</div>';return}list.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).forEach(item=>{const row=document.createElement('article');row.className='download-row';const mark=document.createElement('div');mark.className='download-mark';mark.textContent=item.kind==='native'?'⇩':'✓';const main=document.createElement('div');main.className='row-main';const title=document.createElement('strong');title.textContent=item.title||'ویدیوی ذخیره‌شده';const small=document.createElement('small');small.textContent=item.kind==='native'?'به دانلودهای گوشی فرستاده شد · تکمیل را در برنامه Downloads بررسی کن · '+new Date(item.createdAt).toLocaleDateString('fa-IR'):(item.quality||'ویدیو')+' · '+formatBytes(item.size||0)+' · '+new Date(item.createdAt).toLocaleDateString('fa-IR');main.append(title,small);const actions=document.createElement('div');actions.className='row-actions';const play=document.createElement('button');play.className='secondary-btn';play.textContent='تماشای آفلاین';play.addEventListener('click',()=>playOffline(item.id));const exportBtn=document.createElement('button');exportBtn.className='secondary-btn';exportBtn.textContent='ذخیره در گوشی';exportBtn.addEventListener('click',()=>exportOfflineToPhone(item.id));if(item.kind==='native'){play.remove();exportBtn.remove()}const remove=document.createElement('button');remove.className='delete-btn';remove.textContent='حذف';remove.addEventListener('click',async()=>{if(item.kind==='native')writeNativeHistory(readNativeHistory().filter(x=>x.id!==item.id));else await offlineAction('delete',item.id);renderDownloads();toast('مورد از فهرست VidPik حذف شد؛ فایل دانلودشده در گوشی جداگانه باقی می‌ماند.')});actions.append(play,exportBtn,remove);row.append(mark,main,actions);box.append(row)})}catch(error){box.innerHTML='<div class=\"empty\">ذخیره‌سازی داخلی در این مرورگر فعال نیست: '+(error.message||'خطا')+'</div>'}}
+async function renderDownloads(){
+const box=$('downloadsList');box.replaceChildren();
+try{
+let localList=[];try{localList=await offlineAction('all')}catch{}
+const list=[...localList.map(x=>({...x,kind:'saved'})),...readNativeHistory().map(x=>({...x,kind:'native'}))].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+$('clearDownloads').style.display=list.length?'block':'none';
+const totalBytes=list.reduce((n,x)=>n+(Number(x.size)||0),0);
+if($('dlStatCount'))$('dlStatCount').textContent=list.length.toLocaleString('fa-IR');
+if($('dlStatSize'))$('dlStatSize').textContent=totalBytes?formatBytes(totalBytes):'—';
+updateNavBadge();
+if(!list.length){box.innerHTML='<div class="dl-empty"><span class="big">🎬</span>هنوز چیزی دانلود نکرده‌ای.<br>یک فیلم را جست‌وجو کن و روی کیفیت دلخواه بزن؛<br>اینجا برایت ثبت می‌شود.</div>';return}
+list.forEach(item=>{
+const native=item.kind==='native';
+const card=document.createElement('article');card.className='dl-card';
+const th=document.createElement('div');th.className='dl-thumb';th.textContent=native?'🎞':'✓';
+if(item.thumbnail&&/^https:\/\//i.test(item.thumbnail)){const img=document.createElement('img');img.src=item.thumbnail;img.alt='';img.loading='lazy';img.onerror=()=>img.remove();th.append(img)}
+const body=document.createElement('div');body.className='dl-body';
+const title=document.createElement('div');title.className='dl-title';title.textContent=item.title||'ویدیوی ذخیره‌شده';
+const chips=document.createElement('div');chips.className='dl-chips';
+const chip=(t,c)=>{const e=document.createElement('span');e.className='dl-chip'+(c?' '+c:'');e.textContent=t;chips.append(e)};
+if(item.quality)chip(item.quality,'q');
+if(item.size)chip(formatBytes(item.size));
+chip(native?'📲 ارسال به دانلودر گوشی':'✓ ذخیره در VidPik','ok');
+if(item.createdAt)chip(new Date(item.createdAt).toLocaleString('fa-IR',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}));
+const actions=document.createElement('div');actions.className='dl-actions';
+const mk=(label,cls,fn)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=label;b.addEventListener('click',fn);actions.append(b);return b};
+if(native){
+if(item.url)mk('↻ دانلود دوباره','primary-btn',()=>{if(!/Android/i.test(navigator.userAgent)){toast('دانلود دوباره فقط روی اندروید در دسترس است.');return}nativeDownload({url:item.url,title:item.title,quality:item.quality,source:item.source,thumbnail:item.thumbnail},null)});
+if(item.source)mk('▶ تماشا','secondary-btn',()=>{showTab('linkSection');urlInput.value=item.source;form.requestSubmit()});
+}else{
+mk('▶ تماشای آفلاین','primary-btn',()=>playOffline(item.id));
+mk('ذخیره در گوشی','secondary-btn',()=>exportOfflineToPhone(item.id));
+}
+mk('حذف','delete-btn',async()=>{if(native)writeNativeHistory(readNativeHistory().filter(x=>x.id!==item.id));else await offlineAction('delete',item.id);renderDownloads();toast('از فهرست VidPik حذف شد؛ فایل دانلودشده در گوشی باقی می‌ماند.')});
+body.append(title,chips,actions);card.append(th,body);box.append(card)});
+}catch(error){box.innerHTML='<div class="dl-empty">ذخیره‌سازی داخلی در این مرورگر فعال نیست: '+(error.message||'خطا')+'</div>'}
+}
+function updateNavBadge(){const n=readNativeHistory().length;const el=$('navBadge');if(!el)return;el.textContent=n>99?'99+':String(n);el.classList.toggle('show',n>0)}
 async function exportOfflineToPhone(id){let objectUrl='';try{const item=await offlineAction('get',id);if(!item||!item.blob||!item.blob.size)throw new Error('فایل ذخیره‌شده پیدا نشد.');const rawTitle=String(item.title||'VidPik-video').replace(/[\\/:*?"<>|\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim().slice(0,90)||'VidPik-video';const mime=(item.blob.type||item.type||'video/mp4').toLowerCase();const ext=mime.includes('webm')?'webm':mime.includes('quicktime')?'mov':mime.includes('matroska')?'mkv':'mp4';objectUrl=URL.createObjectURL(item.blob);const a=document.createElement('a');a.href=objectUrl;a.download=rawTitle+'-'+String(item.quality||'video').replace(/[^a-z0-9_-]/gi,'_')+'.'+ext;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);toast('دانلود به حافظه گوشی فرستاده شد. پوشه Downloads را بررسی کن؛ ممکن است گالری کمی بعد فایل را نشان دهد.')}catch(error){if(objectUrl)URL.revokeObjectURL(objectUrl);toast(error.message||'ذخیره در گوشی ناموفق بود.')}}
 const NATIVE_HISTORY_KEY='vp_native_download_history_v1';
 function readNativeHistory(){try{return JSON.parse(localStorage.getItem(NATIVE_HISTORY_KEY)||'[]').filter(x=>x&&x.id)}catch{return []}}
@@ -253,23 +369,54 @@ cancel.addEventListener('click',()=>{const task=taskByButton.get(button);if(!tas
 controls.append(pause,cancel);
 }else controls.remove();
 }
+
+function isHlsDl(x){return !!x&&(x.kind==='hls'||/\.m3u8(\?|#|$)/i.test(x.url||'')||/hls/i.test(x.quality||''))}
+const dlSheetEl=$('dlSheet');let dlRetry=null;
+function openDlSheet(state,o={}){
+dlSheetEl.hidden=false;dlSheetEl.className='dl-sheet'+(state==='ok'?' ok':state==='err'?' err':'');
+$('dlSheetIcon').textContent=state==='ok'?'✓':state==='err'?'✕':'⇩';
+$('dlSheetTitle').textContent=o.title||'';$('dlSheetText').textContent=o.text||'';
+const f=$('dlSheetFile');f.hidden=!o.file;f.textContent=o.file||'';
+$('dlSheetGo').hidden=state!=='ok';$('dlSheetRetry').hidden=state!=='err'||!o.retry;dlRetry=o.retry||null;
+}
+function closeDlSheet(){dlSheetEl.hidden=true}
+$('dlSheetClose').addEventListener('click',closeDlSheet);
+dlSheetEl.addEventListener('click',e=>{if(e.target===dlSheetEl)closeDlSheet()});
+$('dlSheetGo').addEventListener('click',()=>{closeDlSheet();showTab('downloadsSection')});
+$('dlSheetRetry').addEventListener('click',()=>{const f=dlRetry;closeDlSheet();if(f)f()});
+document.querySelectorAll('[data-go-downloads]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();showTab('downloadsSection')}));
+updateNavBadge();
+async function nativeDownload(item,button){
+const title=String(item.title||'ویدیوی آپارات').slice(0,240);
+const quality=String(item.quality||'کیفیت موجود').slice(0,60);
+const fileName=(title.replace(/[\\/:*?"<>|\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim().slice(0,80)||'VidPik')+' - '+quality.replace(/[\\/:*?"<>|]/g,'');
+const restore=()=>{if(button){button.disabled=false;button.textContent=button.dataset.label||button.textContent}};
+if(button){button.dataset.label=button.dataset.label||button.textContent;button.disabled=true;button.textContent='در حال بررسی فایل…'}
+openDlSheet('check',{title:'در حال آماده‌سازی دانلود…',text:'فایل بررسی می‌شود تا مطمئن شویم کامل و سالم دانلود می‌شود.',file:title+' · '+quality});
+let info;
+try{
+const r=await fetch('/api/info?url='+encodeURIComponent(item.url)+'&name='+encodeURIComponent(fileName),{cache:'no-store'});
+const t=await r.text();try{info=JSON.parse(t)}catch{info={ok:false,error:'سرور پاسخ معتبر نداد. احتمالاً نسخهٔ جدید سایت هنوز منتشر نشده است.'}}
+if(!r.ok||!info.ok)throw new Error(info.error||'این کیفیت قابل دانلود نیست.');
+}catch(error){
+restore();
+openDlSheet('err',{title:'دانلود شروع نشد',text:error.message||'ارتباط برقرار نشد.',file:title+' · '+quality,retry:()=>nativeDownload(item,button)});
+return;
+}
+const directUrl='/api/download?dl=1&url='+encodeURIComponent(item.url)+'&quality='+encodeURIComponent(quality.replace(/[^a-zA-Z0-9_-]/g,'').slice(0,20)||'video')+'&name='+encodeURIComponent(fileName);
+const entry={id:'native_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8),title,quality,source:String(item.source||''),url:String(item.url||''),thumbnail:String(item.thumbnail||''),size:Number(info.size)||0,createdAt:Date.now()};
+writeNativeHistory([entry,...readNativeHistory().filter(x=>x.url!==entry.url)].slice(0,100));
+const anchor=document.createElement('a');anchor.href=directUrl;anchor.download=fileName+'.'+(info.extension||'mp4');anchor.rel='noopener';anchor.style.display='none';
+document.body.append(anchor);anchor.click();anchor.remove();
+trackDownload('download_started',item);updateNavBadge();
+if(button){button.textContent='ارسال شد ✓';setTimeout(()=>{restore()},2200)}
+openDlSheet('ok',{title:'دانلود شروع شد ✓',text:'فایل به دانلودر گوشی سپرده شد و در اعلان‌ها پیشرفتش را می‌بینی. می‌توانی از برنامه بیرون بروی یا فیلم دیگری انتخاب کنی.'+(info.size?' حجم فایل: '+formatBytes(info.size)+'.':''),file:title+' · '+quality});
+if($('downloadsSection').classList.contains('active'))renderDownloads();
+}
 async function downloadItem(item,button){
  // Android Chrome/WebView should hand the stream to the system download manager.
  // Unlike a page-owned fetch/blob, a native browser download can continue after this page closes.
- if(/Android/i.test(navigator.userAgent)){
-  const directUrl='/api/download?url='+encodeURIComponent(item.url)+'&quality='+encodeURIComponent(item.quality||'video');
-  const anchor=document.createElement('a');anchor.href=directUrl;anchor.download='';anchor.rel='noopener';anchor.style.display='none';
-  const historyItem={id:'native_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8),title:String(item.title||'ویدیوی آپارات').slice(0,240),quality:String(item.quality||'کیفیت موجود').slice(0,60),source:String(item.source||''),url:String(item.url||''),createdAt:Date.now()};
-  writeNativeHistory([historyItem,...readNativeHistory().filter(x=>x.url!==historyItem.url)].slice(0,100));
-  document.body.append(anchor);anchor.click();anchor.remove();
-  renderDownloads();
-  trackDownload('download_started',item);
-  if(button){button.disabled=true;button.textContent='ارسال به دانلودهای گوشی…';}
-  setStatus('درخواست دانلود به دانلودر گوشی فرستاده شد. تکمیل دانلود را در اعلان‌ها یا برنامه Downloads گوشی بررسی کن؛ این فهرست فقط سابقه درخواست را نشان می‌دهد.');
-  toast('درخواست دانلود به گوشی فرستاده شد؛ سابقه آن در بخش بیشتر ثبت شد.');
-  if(button){setTimeout(()=>{button.disabled=false;button.textContent='دانلود دوباره';},1800);}
-  return;
- }
+ if(/Android/i.test(navigator.userAgent)){return nativeDownload(item,button)}
  try{const saved=await resumeParts('getAll',resumeKey(item));if(saved.length){const bytes=saved.reduce((n,x)=>n+(x.blob?.size||0),0);toast('بخش‌های قبلی پیدا شد؛ '+formatBytes(bytes)+' حفظ شده و دانلود از ادامه آن پیش می‌رود.')}}catch{}
 const task={button,paused:false,cancelled:false,controllers:[],waiters:[],queued:true};taskByButton.set(button,task);trackDownload('download_started',item);
 return new Promise((resolve,reject)=>{downloadQueue.push({item,button,task,resolve,reject});button.disabled=true;button.textContent='در صف دانلود…';setDownloadControls(button,'active');pumpDownloadQueue();});
@@ -412,9 +559,9 @@ if(button){button.disabled=false;button.textContent=oldText;setDownloadControls(
 activeDownloads.delete(task);taskByButton.delete(button);pumpDownloadQueue();
 }
 }
-form.addEventListener('submit',async event=>{event.preventDefault();const raw=urlInput.value.trim();result.style.display='none';qualities.replaceChildren();player.pause();player.removeAttribute('src');player.removeAttribute('poster');player.load();player.hidden=true;aparatFrame.removeAttribute('src');aparatFrame.hidden=true;submitBtn.disabled=true;submitBtn.textContent='در حال بررسی…';setStatus('در حال دریافت اطلاعات ویدیو…');let videoId='';try{const u=new URL(raw);if(!/(^|\.)aparat\.(com|ir)$/i.test(u.hostname))throw new Error('لطفاً لینک معتبر آپارات را وارد کن.');const parts=u.pathname.split('/').filter(Boolean);if(parts[0]==='v'&&parts[1])videoId=parts[1];else if(parts[0]==='video'&&parts[1]==='video'&&parts[2]==='embed'&&parts[3]==='videohash'&&parts[4])videoId=parts[4];if(!/^[A-Za-z0-9_-]{3,32}$/.test(videoId))throw new Error('شناسهٔ ویدیو از لینک تشخیص داده نشد. لینک صفحهٔ ویدیو را وارد کن.');result.style.display='block';titleBox.textContent='ویدیوی آپارات';uploaderBox.textContent='در حال آماده‌سازی پخش داخلی VidPik…';setStatus('در حال دریافت اطلاعات ویدیو و کیفیت‌ها…');const response=await fetch('/api/resolve?url='+encodeURIComponent(raw));const data=await response.json();if(!response.ok){const e=new Error(data.error||'دریافت کیفیت‌های دانلود ناموفق بود.');e.missing=!!data.missing;throw e}lastVideo={title:data.title||'ویدیوی آپارات',uploader:data.uploader||'',source:raw,embedUrl:data.embedUrl||''};titleBox.textContent=lastVideo.title;uploaderBox.textContent=lastVideo.uploader?'بارگذار: '+lastVideo.uploader:'پخش آنلاین از آپارات';if(data.thumbnail)player.poster=data.thumbnail;const playableSources=(data.mediaSources||data.downloads||[]).filter(x=>x&&x.url);let playbackIndex=0;const clearInternalPlayer=()=>{window.vpDetachHls&&window.vpDetachHls();player.pause();player.removeAttribute('src');player.hidden=true;player.load()};const showOfficialFallback=()=>{clearInternalPlayer();if(data.embedUrl){aparatFrame.src=data.embedUrl;aparatFrame.hidden=false;uploaderBox.textContent='پخش با پخش‌کننده رسمی آپارات؛ کیفیت‌های دانلود در فهرست پایین باقی می‌مانند.';setStatus('پخش داخلی با منابع مستقیم موفق نشد؛ پخش‌کننده رسمی آپارات امتحان شد.',false)}else{aparatFrame.removeAttribute('src');aparatFrame.hidden=true;uploaderBox.textContent='پخش مستقیم یا پخش‌کننده جایگزین برای این ویدیو در دسترس نیست.';setStatus('آپارات برای این ویدیو منبع قابل پخش ارائه نکرد.',true)}};const loadPlaybackSource=()=>{const source=playableSources[playbackIndex];if(!source||!source.url)return false;aparatFrame.removeAttribute('src');aparatFrame.hidden=true;player.pause();const proxied='/api/stream?url='+encodeURIComponent(source.url);player.hidden=false;if(window.vpIsHls(source)){window.vpAttachHls(player,proxied,()=>player.onerror&&player.onerror())}else{window.vpDetachHls();player.src=proxied;player.load()}return true};player.onerror=()=>{if(playbackIndex+1<playableSources.length){playbackIndex++;loadPlaybackSource();setStatus('این منبع پخش نشد؛ کیفیت بعدی به‌صورت خودکار امتحان می‌شود.',false)}else{showOfficialFallback()}};clearInternalPlayer();aparatFrame.removeAttribute('src');aparatFrame.hidden=true;if(playableSources.length){loadPlaybackSource();uploaderBox.textContent=lastVideo.uploader?'بارگذار: '+lastVideo.uploader:'پخش در پلیر داخلی VidPik'}else{showOfficialFallback()}(data.downloads||[]).forEach(item=>{const b=document.createElement('button');b.type='button';b.className='quality-button';b.textContent='⬇ '+(item.quality||'کیفیت موجود');b.addEventListener('click',async()=>{if(!item.url){toast('لینک دانلود این کیفیت از آپارات دریافت نشده است.');return}if(b.disabled)return;const oldText=b.textContent;b.disabled=true;b.textContent='در حال دانلود…';try{await window.downloadAny({...item,title:lastVideo.title,uploader:lastVideo.uploader,source:raw},b)}catch(error){toast(error.message||'دانلود ناموفق بود.')}finally{b.disabled=false;b.textContent=oldText}});b.addEventListener('contextmenu',e=>e.preventDefault());qualities.append(b)});setStatus((data.downloads||[]).length?'آماده است؛ پخش آنلاین و کیفیت‌های دانلود در دسترس‌اند.':(data.embedUrl?'پخش‌کننده رسمی آپارات فعال شد؛ لینک دانلود مستقیم برای این ویدیو در دسترس نیست.':'لینک دانلود مستقیم برای این ویدیو پیدا نشد.'),false);result.scrollIntoView({behavior:'smooth',block:'start'}) }catch(err){if(videoId&&!err.missing){result.style.display='block';titleBox.textContent='ویدیوی آپارات';uploaderBox.textContent='تلاش برای پخش با پخش‌کننده رسمی آپارات…';aparatFrame.src='https://www.aparat.com/video/video/embed/videohash/'+encodeURIComponent(videoId)+'/vt/frame';aparatFrame.hidden=false;player.hidden=true;setStatus('اطلاعات دانلود دریافت نشد؛ پخش‌کننده رسمی آپارات را امتحان می‌کنیم. '+(err.message||''),false)}else{if(err.missing)result.style.display='none';setStatus(err.message||'خطای نامشخص رخ داد.',true)}}finally{submitBtn.disabled=false;submitBtn.textContent='نمایش ویدیو'}});
+form.addEventListener('submit',async event=>{event.preventDefault();const raw=urlInput.value.trim();result.style.display='none';qualities.replaceChildren();player.pause();player.removeAttribute('src');player.removeAttribute('poster');player.load();player.hidden=true;aparatFrame.removeAttribute('src');aparatFrame.hidden=true;submitBtn.disabled=true;submitBtn.textContent='در حال بررسی…';setStatus('در حال دریافت اطلاعات ویدیو…');let videoId='';try{const u=new URL(raw);if(!/(^|\.)aparat\.(com|ir)$/i.test(u.hostname))throw new Error('لطفاً لینک معتبر آپارات را وارد کن.');const parts=u.pathname.split('/').filter(Boolean);if(parts[0]==='v'&&parts[1])videoId=parts[1];else if(parts[0]==='video'&&parts[1]==='video'&&parts[2]==='embed'&&parts[3]==='videohash'&&parts[4])videoId=parts[4];if(!/^[A-Za-z0-9_-]{3,32}$/.test(videoId))throw new Error('شناسهٔ ویدیو از لینک تشخیص داده نشد. لینک صفحهٔ ویدیو را وارد کن.');result.style.display='block';titleBox.textContent='ویدیوی آپارات';uploaderBox.textContent='در حال آماده‌سازی پخش داخلی VidPik…';setStatus('در حال دریافت اطلاعات ویدیو و کیفیت‌ها…');const response=await fetch('/api/resolve?url='+encodeURIComponent(raw));const data=await response.json();if(!response.ok){const e=new Error(data.error||'دریافت کیفیت‌های دانلود ناموفق بود.');e.missing=!!data.missing;throw e}lastVideo={title:data.title||'ویدیوی آپارات',uploader:data.uploader||'',source:raw,embedUrl:data.embedUrl||''};titleBox.textContent=lastVideo.title;uploaderBox.textContent=lastVideo.uploader?'بارگذار: '+lastVideo.uploader:'پخش آنلاین از آپارات';if(data.thumbnail)player.poster=data.thumbnail;const playableSources=(data.mediaSources||data.downloads||[]).filter(x=>x&&x.url);let playbackIndex=0;const clearInternalPlayer=()=>{window.vpDetachHls&&window.vpDetachHls();player.pause();player.removeAttribute('src');player.hidden=true;player.load()};const showOfficialFallback=()=>{clearInternalPlayer();if(data.embedUrl){aparatFrame.src=data.embedUrl;aparatFrame.hidden=false;uploaderBox.textContent='پخش با پخش‌کننده رسمی آپارات؛ کیفیت‌های دانلود در فهرست پایین باقی می‌مانند.';setStatus('پخش داخلی با منابع مستقیم موفق نشد؛ پخش‌کننده رسمی آپارات امتحان شد.',false)}else{aparatFrame.removeAttribute('src');aparatFrame.hidden=true;uploaderBox.textContent='پخش مستقیم یا پخش‌کننده جایگزین برای این ویدیو در دسترس نیست.';setStatus('آپارات برای این ویدیو منبع قابل پخش ارائه نکرد.',true)}};const loadPlaybackSource=()=>{const source=playableSources[playbackIndex];if(!source||!source.url)return false;aparatFrame.removeAttribute('src');aparatFrame.hidden=true;player.pause();const proxied='/api/stream?url='+encodeURIComponent(source.url);player.hidden=false;if(window.vpIsHls(source)){window.vpAttachHls(player,proxied,()=>player.onerror&&player.onerror())}else{window.vpDetachHls();player.src=proxied;player.load()}return true};player.onerror=()=>{if(playbackIndex+1<playableSources.length){playbackIndex++;loadPlaybackSource();setStatus('این منبع پخش نشد؛ کیفیت بعدی به‌صورت خودکار امتحان می‌شود.',false)}else{showOfficialFallback()}};clearInternalPlayer();aparatFrame.removeAttribute('src');aparatFrame.hidden=true;if(playableSources.length){loadPlaybackSource();uploaderBox.textContent=lastVideo.uploader?'بارگذار: '+lastVideo.uploader:'پخش در پلیر داخلی VidPik'}else{showOfficialFallback()}(data.downloads||[]).filter(x=>!isHlsDl(x)).forEach(item=>{const b=document.createElement('button');b.type='button';b.className='quality-button';b.textContent='⬇ '+(item.quality||'کیفیت موجود');b.addEventListener('click',async()=>{if(!item.url){toast('لینک دانلود این کیفیت از آپارات دریافت نشده است.');return}if(b.disabled)return;const oldText=b.textContent;b.disabled=true;b.textContent='در حال دانلود…';try{await window.downloadAny({...item,title:lastVideo.title,uploader:lastVideo.uploader,source:raw,thumbnail:data.thumbnail||''},b)}catch(error){toast(error.message||'دانلود ناموفق بود.')}finally{b.disabled=false;b.textContent=oldText}});b.addEventListener('contextmenu',e=>e.preventDefault());qualities.append(b)});setStatus((data.downloads||[]).filter(x=>!isHlsDl(x)).length?'آماده است؛ پخش آنلاین و کیفیت‌های دانلود در دسترس‌اند.':(data.embedUrl?'پخش‌کننده رسمی آپارات فعال شد؛ لینک دانلود مستقیم برای این ویدیو در دسترس نیست.':'لینک دانلود مستقیم برای این ویدیو پیدا نشد.'),false);result.scrollIntoView({behavior:'smooth',block:'start'}) }catch(err){if(videoId&&!err.missing){result.style.display='block';titleBox.textContent='ویدیوی آپارات';uploaderBox.textContent='تلاش برای پخش با پخش‌کننده رسمی آپارات…';aparatFrame.src='https://www.aparat.com/video/video/embed/videohash/'+encodeURIComponent(videoId)+'/vt/frame';aparatFrame.hidden=false;player.hidden=true;setStatus('اطلاعات دانلود دریافت نشد؛ پخش‌کننده رسمی آپارات را امتحان می‌کنیم. '+(err.message||''),false)}else{if(err.missing)result.style.display='none';setStatus(err.message||'خطای نامشخص رخ داد.',true)}}finally{submitBtn.disabled=false;submitBtn.textContent='نمایش ویدیو'}});
 let searchPage=1,searchTerm='',searchHasMore=false,searchBusy=false,searchNext='';
-async function performSearch(append=false){const q=append?searchTerm:$('searchQuery').value.trim();if(!q||searchBusy)return;const btn=$('searchBtn'),status=$('searchStatus'),box=$('searchResults'),more=$('loadMoreResults');if(!append){searchTerm=q;searchPage=1;searchNext='';box.replaceChildren();}searchBusy=true;btn.disabled=true;btn.textContent='در حال جست‌وجو…';more.disabled=true;status.textContent=append?'در حال دریافت ویدیوهای بیشتر…':'در حال جست‌وجوی ویدیوهای آپارات…';status.classList.remove('error');try{const r=await fetch('/api/search?q='+encodeURIComponent(q)+'&page='+searchPage+(append&&searchNext?'&next='+encodeURIComponent(searchNext):''));const data=await r.json();if(!r.ok)throw new Error(data.error||'جست‌وجو ناموفق بود.');if(!Array.isArray(data.items)||!data.items.length){if(!append)status.textContent='ویدیوی قابل‌پشتیبانی در آپارات پیدا نشد. نام فیلم دیگری را جست‌وجو کن یا لینک مستقیم آپارات را در بخش لینک ویدیو وارد کن.';searchHasMore=false;more.style.display='none';return}const seen=new Set([...box.querySelectorAll('[data-result-url]')].map(el=>el.dataset.resultUrl));const items=data.items.filter(item=>item.isAparat&&item.url&&/^https:\/\/(?:www\.)?aparat\.(?:com|ir)\/v\/[a-zA-Z0-9_-]{3,40}(?:[/?#]|$)/i.test(item.url)&&!seen.has(item.url));items.forEach(item=>{const card=document.createElement('article');card.className='result-item';card.dataset.resultUrl=item.url;if(item.thumbnail){const img=document.createElement('img');img.className='thumb';img.src=item.thumbnail;img.alt='';img.loading='lazy';img.onerror=()=>img.remove();card.append(img)}const info=document.createElement('div');info.className='result-info';const title=document.createElement('div');title.className='result-title';title.textContent=item.title||'نتیجهٔ وب';const sub=document.createElement('div');sub.className='result-sub';sub.textContent=item.source||item.uploader||'وب';info.append(title,sub);if(item.snippet){const snippet=document.createElement('div');snippet.className='result-sub';snippet.style.lineHeight='1.8';snippet.textContent=item.snippet;info.append(snippet)}const actions=document.createElement('div');actions.className='result-actions';const open=document.createElement('button');open.className='primary-btn';open.type='button';open.textContent='تماشا / کیفیت‌ها';open.addEventListener('click',()=>{showTab('linkSection');urlInput.value=item.url;form.requestSubmit()});const quick=document.createElement('button');quick.className='secondary-btn';quick.type='button';quick.textContent='⬇ دانلود سریع';quick.addEventListener('click',async()=>{quick.disabled=true;quick.textContent='در حال آماده‌سازی…';try{const rr=await fetch('/api/resolve?url='+encodeURIComponent(item.url));const resolved=await rr.json();if(!rr.ok)throw new Error(resolved.error||'دریافت لینک دانلود ناموفق بود.');const choices=resolved.downloads||[];if(!choices.length)throw new Error('لینک دانلود مستقیم برای این فیلم پیدا نشد.');const choice=choices[0];const downloadButton=document.createElement('button');downloadButton.type='button';downloadButton.className='quality-button';downloadButton.textContent='⬇ '+(choice.quality||'دانلود');downloadButton.style.marginTop='8px';info.append(downloadButton);quick.textContent='به صف دانلود اضافه شد';await window.downloadAny({...choice,title:resolved.title||item.title||'ویدیوی آپارات',uploader:resolved.uploader||item.uploader||'',source:item.url},downloadButton)}catch(error){quick.disabled=false;quick.textContent='⬇ تلاش دوباره';toast(error.message||'آماده‌سازی دانلود ناموفق بود.')}});actions.append(open,quick);info.append(actions);card.append(info);box.append(card)});status.textContent='ویدیوهای آپارات: '+box.children.length;window.vpVerifyResults(box,status);searchHasMore=Boolean(data.hasMore);searchNext=String(data.next||'');searchPage++;more.style.display=searchHasMore?'block':'none';if(!items.length&&!append)status.textContent='ویدیوی جدیدی از آپارات پیدا نشد.'}catch(err){status.textContent=err.message||'جست‌وجو ناموفق بود.';status.classList.add('error');more.style.display='none'}finally{searchBusy=false;btn.disabled=false;btn.textContent='جست‌وجو';more.disabled=false}}
+async function performSearch(append=false){const q=append?searchTerm:$('searchQuery').value.trim();if(!q||searchBusy)return;const btn=$('searchBtn'),status=$('searchStatus'),box=$('searchResults'),more=$('loadMoreResults');if(!append){searchTerm=q;searchPage=1;searchNext='';box.replaceChildren();}searchBusy=true;btn.disabled=true;btn.textContent='در حال جست‌وجو…';more.disabled=true;status.textContent=append?'در حال دریافت ویدیوهای بیشتر…':'در حال جست‌وجوی ویدیوهای آپارات…';status.classList.remove('error');try{const r=await fetch('/api/search?q='+encodeURIComponent(q)+'&page='+searchPage+(append&&searchNext?'&next='+encodeURIComponent(searchNext):''));const data=await r.json();if(!r.ok)throw new Error(data.error||'جست‌وجو ناموفق بود.');if(!Array.isArray(data.items)||!data.items.length){if(!append)status.textContent='ویدیوی قابل‌پشتیبانی در آپارات پیدا نشد. نام فیلم دیگری را جست‌وجو کن یا لینک مستقیم آپارات را در بخش لینک ویدیو وارد کن.';searchHasMore=false;more.style.display='none';return}const seen=new Set([...box.querySelectorAll('[data-result-url]')].map(el=>el.dataset.resultUrl));const items=data.items.filter(item=>item.isAparat&&item.url&&/^https:\/\/(?:www\.)?aparat\.(?:com|ir)\/v\/[a-zA-Z0-9_-]{3,40}(?:[/?#]|$)/i.test(item.url)&&!seen.has(item.url));items.forEach(item=>{const card=document.createElement('article');card.className='result-item';card.dataset.resultUrl=item.url;if(item.thumbnail){const img=document.createElement('img');img.className='thumb';img.src=item.thumbnail;img.alt='';img.loading='lazy';img.onerror=()=>img.remove();card.append(img)}const info=document.createElement('div');info.className='result-info';const title=document.createElement('div');title.className='result-title';title.textContent=item.title||'نتیجهٔ وب';const sub=document.createElement('div');sub.className='result-sub';sub.textContent=item.source||item.uploader||'وب';info.append(title,sub);if(item.snippet){const snippet=document.createElement('div');snippet.className='result-sub';snippet.style.lineHeight='1.8';snippet.textContent=item.snippet;info.append(snippet)}const actions=document.createElement('div');actions.className='result-actions';const open=document.createElement('button');open.className='primary-btn';open.type='button';open.textContent='تماشا / کیفیت‌ها';open.addEventListener('click',()=>{showTab('linkSection');urlInput.value=item.url;form.requestSubmit()});const quick=document.createElement('button');quick.className='secondary-btn';quick.type='button';quick.textContent='⬇ دانلود سریع';quick.addEventListener('click',async()=>{quick.disabled=true;quick.textContent='در حال آماده‌سازی…';try{const rr=await fetch('/api/resolve?url='+encodeURIComponent(item.url));const resolved=await rr.json();if(!rr.ok)throw new Error(resolved.error||'دریافت لینک دانلود ناموفق بود.');const choices=(resolved.downloads||[]).filter(x=>!isHlsDl(x));if(!choices.length)throw new Error('لینک دانلود مستقیم برای این فیلم پیدا نشد.');const choice=choices[0];const downloadButton=document.createElement('button');downloadButton.type='button';downloadButton.className='quality-button';downloadButton.textContent='⬇ '+(choice.quality||'دانلود');downloadButton.style.marginTop='8px';info.append(downloadButton);quick.textContent='به صف دانلود اضافه شد';await window.downloadAny({...choice,title:resolved.title||item.title||'ویدیوی آپارات',uploader:resolved.uploader||item.uploader||'',source:item.url,thumbnail:resolved.thumbnail||item.thumbnail||''},downloadButton)}catch(error){quick.disabled=false;quick.textContent='⬇ تلاش دوباره';toast(error.message||'آماده‌سازی دانلود ناموفق بود.')}});actions.append(open,quick);info.append(actions);card.append(info);box.append(card)});status.textContent='ویدیوهای آپارات: '+box.children.length;window.vpVerifyResults(box,status);searchHasMore=Boolean(data.hasMore);searchNext=String(data.next||'');searchPage++;more.style.display=searchHasMore?'block':'none';if(!items.length&&!append)status.textContent='ویدیوی جدیدی از آپارات پیدا نشد.'}catch(err){status.textContent=err.message||'جست‌وجو ناموفق بود.';status.classList.add('error');more.style.display='none'}finally{searchBusy=false;btn.disabled=false;btn.textContent='جست‌وجو';more.disabled=false}}
 $('searchForm').addEventListener('submit',event=>{event.preventDefault();performSearch(false)});$('loadMoreResults').addEventListener('click',()=>{if(searchHasMore)performSearch(true)});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});window.addEventListener('appinstalled',()=>toast('VidPik به دستگاه اضافه شد.'));async function installApp(){if(installPrompt){installPrompt.prompt();const choice=await installPrompt.userChoice;toast(choice.outcome==='accepted'?'درخواست نصب پذیرفته شد.':'نصب لغو شد.');installPrompt=null}else{$('installHelp').classList.add('show');$('installInfo').scrollIntoView({behavior:'smooth',block:'center'});toast('راهنمای نصب نمایش داده شد.')}}$('openInstall').addEventListener('click',installApp);$('installNow').addEventListener('click',installApp);$('showInstallHelp').addEventListener('click',()=>$('installHelp').classList.toggle('show'));if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));async function loadPublicAds(){try{const homeSection=$('homeSection'),homeAd=$('adHome');if(!homeSection||!homeAd||!homeSection.classList.contains('active')){if(homeAd){homeAd.hidden=true;homeAd.style.display='none'}return}homeAd.hidden=false;homeAd.style.display='';const r=await fetch('/api/ads',{cache:'no-store'});if(!r.ok)return;const data=await r.json();const ads=data.ads||{};const slots={home:$('adHome')};Object.entries(slots).forEach(([key,box])=>{const ad=ads[key];if(!ad||!ad.enabled||!ad.url)return;let target;try{target=new URL(ad.url,location.href);if(!['http:','https:'].includes(target.protocol))return}catch{return}box.replaceChildren();const label=document.createElement('span');label.className='ad-slot-label';label.textContent='تبلیغات';const link=document.createElement('a');link.href=target.href;link.target='_blank';link.rel='noopener noreferrer sponsored';if(ad.image){try{const imgUrl=new URL(ad.image,location.href);if(['http:','https:'].includes(imgUrl.protocol)){const img=document.createElement('img');img.src=imgUrl.href;img.alt=ad.title||'تبلیغ';img.loading='lazy';link.append(img)}}catch{}}const copy=document.createElement('div');copy.className='ad-slot-copy';const title=document.createElement('strong');title.textContent=ad.title||'پیشنهاد ویژه';const desc=document.createElement('p');desc.textContent=ad.text||'';const cta=document.createElement('span');cta.className='ad-slot-cta';cta.textContent=(ad.button||'مشاهده تبلیغ')+' ↗';copy.append(title,desc,cta);link.append(copy);link.addEventListener('click',()=>fetch('/api/track',{method:'POST',headers:{'content-type':'application/json'},keepalive:true,body:JSON.stringify({type:'ad_click',adId:key,page:key})}).catch(()=>{}));box.append(label,link);box.classList.add('show');fetch('/api/track',{method:'POST',headers:{'content-type':'application/json'},keepalive:true,body:JSON.stringify({type:'ad_impression',adId:key,page:key})}).catch(()=>{})})}catch{}}
 loadPublicAds();
@@ -604,9 +751,8 @@ window.vpVerifyResults=async function(box,status){
   if(status&&!box.children.length)status.textContent='ویدیوهای این نتایج در آپارات در دسترس نبودند (حذف یا محدود شده‌اند). عبارت دیگری جست‌وجو کن.';
 };
 window.downloadAny=async function(item,button){
-  if(window.vpIsHls(item)){
-    await window.vpDownloadHls(item,button,item.title);
-    if(typeof toast==='function')toast('دانلود کامل شد؛ فایل را در پوشه Downloads گوشی ببین.');
+  if(window.vpIsHls(item)||isHlsDl(item)){
+    if(typeof toast==='function')toast('این کیفیت (HLS) دانلود نمی‌شود؛ کیفیت معمولی را انتخاب کن.');
     return;
   }
   return downloadItem(item,button);
