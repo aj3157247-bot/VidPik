@@ -831,6 +831,17 @@ export default {
       ...(range ? { "range": range } : {})
     });
 
+    // One quick retry for flaky upstream CDNs (network errors or 5xx) so downloads fail less often.
+    const dlFetchRetry = async (target, init) => {
+      try {
+        const first = await fetch(target, init);
+        if (first.status < 500) return first;
+        try { await first.body?.cancel(); } catch {}
+      } catch {}
+      await new Promise(resolve => setTimeout(resolve, 350));
+      return fetch(target, init);
+    };
+
     // Preflight for native downloads: confirms the link is a real single file (not HLS, not an HTML page)
     // and reports its size BEFORE the phone's download manager is asked to save anything.
     if (url.pathname === "/api/info") {
@@ -839,7 +850,7 @@ export default {
       if (!raw || raw.length > 4096 || !safeMediaUrl(raw)) return json({ ok: false, error: "لینک مستقیم و معتبر فایل ویدیویی آپارات لازم است." }, 400);
       if (HLS_RE.test(raw)) return json({ ok: false, hls: true, error: "این کیفیت به‌صورت بخش‌بخش (HLS) است و فایل یکپارچه ندارد. کیفیت دیگری را امتحان کن." }, 415);
       try {
-        const upstream = await fetch(raw, { method: "GET", headers: dlUpstreamHeaders("bytes=0-0"), redirect: "follow" });
+        const upstream = await dlFetchRetry(raw, { method: "GET", headers: dlUpstreamHeaders("bytes=0-0"), redirect: "follow" });
         try { await upstream.body?.cancel(); } catch {}
         if (!safeMediaUrl(upstream.url || raw)) return json({ ok: false, error: "سرور فایل به دامنهٔ تأییدنشده هدایت شد." }, 502);
         if (!upstream.ok && upstream.status !== 206) return json({ ok: false, error: "دریافت فایل ناموفق بود (HTTP " + upstream.status + ")." }, 502);
@@ -869,7 +880,7 @@ export default {
       const fileName = dlSafeName(url.searchParams.get("name") || ("VidPik-" + (url.searchParams.get("quality") || "video")));
       await recordEvent(env, "download", request);
       try {
-        const upstream = await fetch(raw, {
+        const upstream = await dlFetchRetry(raw, {
           method: request.method,
           headers: dlUpstreamHeaders(!nativeSave && request.headers.has("range") ? request.headers.get("range") : ""),
           redirect: "follow"
