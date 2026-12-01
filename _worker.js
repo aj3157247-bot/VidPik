@@ -471,7 +471,7 @@ async function adminApi(request, env, url) {
   return json({error:"مسیر مدیریت پیدا نشد."},404);
 }
 
-export default {
+const vidpikWorker = {
   async fetch(request, env) {
     const url = new URL(request.url);
     // Search-engine endpoints. Only stable, public pages belong in the sitemap.
@@ -924,5 +924,36 @@ export default {
     // Required for Cloudflare Pages Advanced Mode: serve static assets.
     if (env.ASSETS && typeof env.ASSETS.fetch === "function") return env.ASSETS.fetch(request);
     return new Response("Not Found", { status: 404 });
+  }
+};
+
+// Safety net: any unexpected error on /api/* becomes a clean JSON reply instead of Cloudflare's HTML error page,
+// and the feedback table is created automatically so the message form works even if the SQL migration was never run.
+let feedbackTableReady = false;
+async function ensureFeedbackTable(env) {
+  if (feedbackTableReady) return;
+  const db = getDb(env);
+  if (!db) return;
+  try {
+    await db.batch([
+      db.prepare("CREATE TABLE IF NOT EXISTS feedback_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, type TEXT NOT NULL DEFAULT 'نظر', name TEXT NOT NULL DEFAULT '', contact TEXT NOT NULL DEFAULT '', message TEXT NOT NULL, reply TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'new', created_at TEXT NOT NULL, replied_at TEXT)"),
+      db.prepare("CREATE INDEX IF NOT EXISTS idx_feedback_session ON feedback_messages(session_id, id)"),
+      db.prepare("CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback_messages(status, id)")
+    ]);
+    feedbackTableReady = true;
+  } catch {}
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const path = new URL(request.url).pathname;
+    const isApi = path.startsWith("/api/");
+    try {
+      if (isApi) await ensureFeedbackTable(env);
+      return await vidpikWorker.fetch(request, env, ctx);
+    } catch (error) {
+      if (isApi) return json({ error: "خطای موقت سرور؛ چند لحظه بعد دوباره تلاش کن." }, 500);
+      throw error;
+    }
   }
 };
