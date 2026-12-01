@@ -264,11 +264,52 @@ input::placeholder,textarea::placeholder{color:#7d86a6}
 .qcard.best .q-size{background:#ffffff2e;color:#fff}
 .qcard.best .q-size.loading{color:transparent;background:linear-gradient(100deg,#ffffff1f 30%,#ffffff40 50%,#ffffff1f 70%);background-size:300% 100%}
 @media (prefers-color-scheme:dark){.q-size{background:#173a2b;color:#6fe0a6}.q-size.loading{color:transparent;background:linear-gradient(100deg,#1d2140 30%,#2a3060 50%,#1d2140 70%);background-size:300% 100%}.q-size.unknown{background:#222750;color:#8f98bb}.qcard.best .q-size{background:#ffffff2e;color:#fff}}
+
+/* ===== landing (search tab) ===== */
+.start-panel{margin-top:6px}.start-panel[hidden]{display:none}
+.start-head{padding:6px 2px 2px}
+.start-kicker{display:inline-block;font-size:11px;font-weight:800;color:#5a5ce2;background:#eeeeff;border-radius:99px;padding:5px 11px}
+.start-head h2{margin:10px 0 4px;font-size:24px;line-height:1.5;background:linear-gradient(120deg,#2d2fa8,#8a4dff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.start-head p{margin:0;color:var(--muted);font-size:13px;line-height:2}
+.chip-row{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 16px}
+.chip-row button{border:1px solid #e1e2ff;background:#fff;color:#4a4cc8;border-radius:99px;padding:9px 14px;font-size:12.5px;font-weight:800;box-shadow:0 6px 16px #5a5ce210;transition:transform .15s,background .15s}
+.chip-row button:active{transform:scale(.95);background:#eeeeff}
+.start-cards{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.start-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:right;border:1px solid #eceef7;background:#fff;border-radius:20px;padding:14px;box-shadow:0 10px 26px #27345b0d;color:var(--text);transition:transform .15s}
+.start-card:active{transform:scale(.97)}
+.start-card .sc-ico{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;font-size:19px;color:#5a5ce2;background:linear-gradient(140deg,#eceeff,#f6efff);margin-bottom:4px}
+.start-card b{font-size:13px}.start-card small{font-size:11px;color:var(--muted);line-height:1.8}
+
+/* ===== ads: native, labelled, non-blocking ===== */
+.vp-slot{margin:14px 0}.vp-slot:empty{display:none;margin:0}
+.vp-ad{position:relative;border-radius:20px;border:1.5px solid transparent;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(135deg,#d5d7ff,#f1d9ff) border-box;box-shadow:0 10px 28px #5a5ce214;overflow:hidden;animation:fade .3s ease}
+.vp-ad a{display:flex;gap:12px;align-items:center;padding:11px;text-decoration:none;color:inherit}
+.vp-ad-media{width:84px;height:60px;flex:0 0 84px;border-radius:14px;overflow:hidden;background:linear-gradient(135deg,#e9eaff,#f4ecff);display:grid;place-items:center;font-size:22px;color:#7a7cf0;position:relative}
+.vp-ad-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.vp-ad-body{min-width:0;flex:1}
+.vp-ad-badge{display:inline-block;font-size:9.5px;font-weight:800;color:#8a6a00;background:#fff1c2;border-radius:99px;padding:2px 8px;margin-bottom:3px}
+.vp-ad-title{display:block;font-size:13px;font-weight:800;line-height:1.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vp-ad-text{margin:1px 0 0;font-size:11.5px;color:var(--muted);line-height:1.8;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vp-ad-cta{flex:0 0 auto;align-self:center;font-size:11.5px;font-weight:800;color:#fff;background:linear-gradient(135deg,#5a5ce2,#8a6bff);border-radius:12px;padding:8px 12px;box-shadow:0 6px 14px #5a5ce233;white-space:nowrap}
+.vp-ad:active{transform:scale(.99)}
+@media (prefers-color-scheme:dark){
+.start-kicker{background:#232857;color:#b7b8ff}.start-head h2{background:linear-gradient(120deg,#b7b8ff,#d9a8ff);-webkit-background-clip:text;background-clip:text}
+.chip-row button,.start-card{background:#161a2e;border-color:#2c3252;color:#c9caff}.start-card b{color:#fff}.start-card .sc-ico,.vp-ad-media{background:linear-gradient(135deg,#232857,#2e2160);color:#b7b8ff}
+.vp-ad{background:linear-gradient(#161a2e,#161a2e) padding-box,linear-gradient(135deg,#363c86,#5b3b8f) border-box}
+.vp-ad-badge{background:#4a3b0c;color:#ffd666}
+}
+
+.dl-sheet-text,#dlSheetText{white-space:pre-line}
+.dl-pill{position:fixed;z-index:70;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));max-width:calc(100% - 28px);background:linear-gradient(135deg,#5a5ce2,#8a6bff);color:#fff;border:0;border-radius:99px;padding:12px 18px;font-weight:800;font-size:12.5px;line-height:1.6;box-shadow:0 14px 34px #5a5ce255;animation:dlup .3s}
+.dl-pill[hidden]{display:none}
+.dl-sheet.ok .dl-sheet-actions .primary-btn{background:linear-gradient(135deg,#27b26c,#3ccf86);box-shadow:0 10px 24px #27b26c44}
+#dlSheetText{text-align:right}
+.dl-sheet.help .dl-bar{display:none}
 </style></head>
 <body><main class="shell">
 <header class="topbar"><a class="brand" href="#top" id="brandHome" aria-label="VidPik صفحه اصلی"><div class="logo">▶</div><div><div class="brand-name">Vid<span>Pik</span></div><div class="tagline">جست‌وجو، تماشا، دانلود</div></div></a><div class="top-actions"><button class="install-small" id="openInstall" type="button">＋ نصب اپ</button><button class="icon-button" id="menuButton" type="button" aria-label="منوی بیشتر" aria-expanded="false">☰</button><div class="more-menu" id="moreMenu"><button type="button" data-menu-tab="linkSection">↗ لینک ویدیو</button><button type="button" data-menu-tab="searchSection">⌕ جست‌وجوی فیلم</button><button type="button" data-menu-tab="moreSection">☰ بیشتر و دانلودهای من</button><button type="button" id="menuInstall">＋ راهنمای نصب اپ</button></div></div></header>
-<section class="hero home-active" id="top"><div class="searchbox"><span class="search-icon">⌕</span><input id="heroSearch" type="search" placeholder="نام فیلم، سریال یا موضوع موردنظرت…" aria-label="جست‌وجوی فیلم" autocomplete="off"><button id="heroSearchBtn" type="button">جست‌وجو</button></div><div class="compact-info"><span class="compact-info-icon">✦</span><span><strong>دنیای ویدیو، ساده و یک‌جا</strong><small>جست‌وجو کن، آنلاین تماشا کن و در صورت دسترسی دانلود کن.</small></span></div></section>
-<section class="section home-section active" id="homeSection">
+<section class="hero search-active" id="top"><div class="searchbox"><span class="search-icon">⌕</span><input id="heroSearch" type="search" placeholder="نام فیلم، سریال یا موضوع موردنظرت…" aria-label="جست‌وجوی فیلم" autocomplete="off"><button id="heroSearchBtn" type="button">جست‌وجو</button></div><div class="compact-info"><span class="compact-info-icon">✦</span><span><strong>دنیای ویدیو، ساده و یک‌جا</strong><small>جست‌وجو کن، آنلاین تماشا کن و در صورت دسترسی دانلود کن.</small></span></div></section>
+<section class="section home-section" id="homeSection">
   <div class="home-welcome"><div class="welcome-kicker">✦ خوش آمدی به VidPik</div><div class="welcome-title">ویدیوی بعدی‌ات فقط یک جست‌وجو فاصله دارد.</div><p class="welcome-copy">فیلم، آموزش، سرگرمی و ویدیوهای موردعلاقه‌ات را پیدا کن؛ با تجربه‌ای سریع، ساده و مناسب موبایل.</p><div class="welcome-actions"><button class="welcome-primary" type="button" data-go="searchSection">⌕ شروع جست‌وجو</button><button class="welcome-secondary" type="button" data-go="linkSection">↗ استفاده از لینک ویدیو</button></div></div>
   <div class="section-heading"><div><h2>از کجا شروع کنیم؟</h2><p>امکانات اصلی VidPik در دسترس توست</p></div></div>
   <div class="home-tools">
@@ -279,10 +320,15 @@ input::placeholder,textarea::placeholder{color:#7d86a6}
   </div>
   <div class="feature-strip"><div class="feature-chip"><b>۱</b><span>جست‌وجوی آسان</span></div><div class="feature-chip"><b>۲</b><span>تماشای آنلاین</span></div><div class="feature-chip"><b>۳</b><span>دریافت ویدیو</span></div></div>
   <div class="home-note"><span class="note-icon">✨</span><div><strong>فیلم بعدی‌ات همین‌جاست!</strong><p>عنوان فیلم یا سریال مورد علاقه‌ات را جستجو کن، ویدئوهای مرتبط آپارات را پیدا کن و از تماشای آنلاین و دریافت آسان لذت ببر.</p></div></div>
-  <div class="ad-slot" id="adHome" aria-label="تبلیغات پایین صفحه اصلی"></div>
 </section>
-<section class="section" id="linkSection"><div class="panel"><div class="panel-head"><div class="panel-icon">↗</div><div><h2>تماشا و دانلود با لینک</h2><p>لینک مستقیم صفحهٔ ویدیو را وارد کن.</p></div></div><form id="videoForm"><label class="field-label" for="videoUrl">لینک ویدیوی آپارات</label><div class="input-row"><input class="text-input" id="videoUrl" type="url" required maxlength="2048" placeholder="https://www.aparat.com/v/..." autocomplete="url"><button class="primary-btn" id="submitBtn" type="submit">نمایش ویدیو</button></div></form><div id="status" class="status" role="status" aria-live="polite"></div><section class="video-result" id="result"><button class="back-search" id="backToSearch" type="button">← بازگشت به نتایج جست‌وجو</button><div id="videoTitle" class="video-title"></div><div id="uploader" class="video-meta"></div><iframe id="aparatFrame" class="aparat-frame" title="پخش آنلاین ویدیوی آپارات" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" hidden></iframe><video id="videoPlayer" class="player" controls playsinline preload="metadata" hidden>مرورگر از پخش این ویدیو پشتیبانی نمی‌کند.</video><div class="quality-title">کیفیت‌های قابل‌دریافت</div><div id="qualities" class="quality-grid"></div><div class="share-row"><button type="button" id="copyVideoLink">🔗 کپی لینک ویدیو</button><button type="button" id="shareVideo">↗ اشتراک‌گذاری</button></div><div class="pill">پخش و دانلود به دسترسی فایل ویدیو وابسته است.</div></section></div><div class="app-info" id="installInfo"><h3>📲 نصب سریع VidPik</h3><p>می‌توانی VidPik را به صفحهٔ اصلی موبایلت اضافه کنی تا مانند اپلیکیشن باز شود.</p><div class="app-actions"><button class="primary-btn" id="installNow" type="button">نصب اپلیکیشن</button><button class="secondary-btn" id="showInstallHelp" type="button">راهنمای نصب</button></div><div class="install-help" id="installHelp">اندروید: سایت را در Chrome باز کن، منوی سه‌نقطه را بزن و «Install app» یا «افزودن به صفحهٔ اصلی» را انتخاب کن. آیفون: سایت را در Safari باز کن، Share و سپس Add to Home Screen را بزن. نصب فقط وقتی ممکن است که سایت از HTTPS باز شود.</div></div></section>
-<section class="section" id="searchSection">
+<section class="section" id="linkSection"><div class="panel"><div class="panel-head"><div class="panel-icon">↗</div><div><h2>تماشا و دانلود با لینک</h2><p>لینک مستقیم صفحهٔ ویدیو را وارد کن.</p></div></div><form id="videoForm"><label class="field-label" for="videoUrl">لینک ویدیوی آپارات</label><div class="input-row"><input class="text-input" id="videoUrl" type="url" required maxlength="2048" placeholder="https://www.aparat.com/v/..." autocomplete="url"><button class="primary-btn" id="submitBtn" type="submit">نمایش ویدیو</button></div></form><div id="status" class="status" role="status" aria-live="polite"></div><section class="video-result" id="result"><button class="back-search" id="backToSearch" type="button">← بازگشت به نتایج جست‌وجو</button><div id="videoTitle" class="video-title"></div><div id="uploader" class="video-meta"></div><iframe id="aparatFrame" class="aparat-frame" title="پخش آنلاین ویدیوی آپارات" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" hidden></iframe><video id="videoPlayer" class="player" controls playsinline preload="metadata" hidden>مرورگر از پخش این ویدیو پشتیبانی نمی‌کند.</video><div class="quality-title">کیفیت‌های قابل‌دریافت</div><div id="qualities" class="quality-grid"></div><div class="share-row"><button type="button" id="copyVideoLink">🔗 کپی لینک ویدیو</button><button type="button" id="shareVideo">↗ اشتراک‌گذاری</button></div><div class="vp-slot" id="adResult"></div><div class="pill">پخش و دانلود به دسترسی فایل ویدیو وابسته است.</div></section></div><div class="app-info" id="installInfo"><h3>📲 نصب سریع VidPik</h3><p>می‌توانی VidPik را به صفحهٔ اصلی موبایلت اضافه کنی تا مانند اپلیکیشن باز شود.</p><div class="app-actions"><button class="primary-btn" id="installNow" type="button">نصب اپلیکیشن</button><button class="secondary-btn" id="showInstallHelp" type="button">راهنمای نصب</button></div><div class="install-help" id="installHelp">اندروید: سایت را در Chrome باز کن، منوی سه‌نقطه را بزن و «Install app» یا «افزودن به صفحهٔ اصلی» را انتخاب کن. آیفون: سایت را در Safari باز کن، Share و سپس Add to Home Screen را بزن. نصب فقط وقتی ممکن است که سایت از HTTPS باز شود.</div></div></section>
+<section class="section active" id="searchSection">
+<div class="start-panel" id="startPanel">
+<div class="start-head"><span class="start-kicker">✦ خوش آمدی به VidPik</span><h2>امروز چه ببینیم؟</h2><p>نام یک فیلم را جست‌وجو کن یا از موضوعات زیر شروع کن.</p></div>
+<div class="chip-row" id="startChips"><button type="button" data-q="فیلم کوتاه">🎬 فیلم کوتاه</button><button type="button" data-q="سریال">📺 سریال</button><button type="button" data-q="انیمیشن">🧸 انیمیشن</button><button type="button" data-q="مستند">🌍 مستند</button><button type="button" data-q="آموزش">🎓 آموزش</button><button type="button" data-q="موسیقی">🎵 موسیقی</button><button type="button" data-q="طنز">😄 طنز</button><button type="button" data-q="ورزشی">⚽ ورزشی</button></div>
+<div class="start-cards"><button type="button" class="start-card" data-go="linkSection"><span class="sc-ico">↗</span><b>لینک آپارات دارم</b><small>لینک را بچسبان و کیفیت‌ها را ببین</small></button><button type="button" class="start-card" data-go="downloadsSection"><span class="sc-ico">⇩</span><b>دانلودهای من</b><small>سابقهٔ فیلم‌های دریافتی</small></button></div>
+<div class="vp-slot" id="adStart"></div>
+</div>
 <div class="panel search-results-panel">
 <form id="searchForm" class="search-form-legacy" aria-hidden="true">
 <input id="searchQuery" type="search" maxlength="120" aria-label="عبارت جست‌وجو">
@@ -320,16 +366,18 @@ input::placeholder,textarea::placeholder{color:#7d86a6}
 <section class="section" id="downloadsSection">
 <div class="dl-hero"><h2>⇩ دانلودهای من</h2><p>همهٔ فیلم‌هایی که از VidPik دانلود کرده‌ای اینجاست. دانلود با دانلودر خود گوشی انجام می‌شود و حتی با بستن برنامه ادامه پیدا می‌کند.</p>
 <div class="dl-stats"><div class="dl-stat"><b id="dlStatCount">۰</b><span>مورد در فهرست</span></div><div class="dl-stat"><b id="dlStatSize">—</b><span>حجم کل (در صورت مشخص‌بودن)</span></div></div></div>
-<div class="dl-tip"><i>📲</i><div>پیشرفت و تکمیل هر دانلود را در <b>اعلان‌های گوشی</b> یا برنامهٔ <b>Downloads / My Files</b> ببین. این صفحه سابقهٔ درخواست‌های تو را نگه می‌دارد تا هر وقت خواستی دوباره دریافتشان کنی.</div></div>
+<div class="dl-tip"><i>📲</i><div style="min-width:0">پیشرفت و تکمیل هر دانلود را در <b>اعلان‌های گوشی</b> یا برنامهٔ <b>Downloads / My Files</b> ببین. این صفحه سابقهٔ درخواست‌های تو را نگه می‌دارد تا هر وقت خواستی دوباره دریافتشان کنی.<br><button type="button" class="secondary-btn" id="openPhoneDl" style="margin-top:10px;padding:10px 14px">📂 باز کردن دانلودهای گوشی</button></div></div>
+<div class="vp-slot" id="adDownloads"></div>
 <div id="downloadsList" class="downloads-list" style="margin-top:14px"></div>
 <button class="secondary-btn" id="clearDownloads" type="button" style="margin-top:14px;width:100%;display:none">🗑 پاک‌کردن تمام سوابق</button>
 </section>
 <div class="footer">🎬 VidPik؛ جستجو کن، تماشا کن، دنیای ویدئو را کشف کن! 💜</div></main>
 <nav class="bottom-nav" aria-label="بخش‌های اصلی"><button class="nav-button" data-tab="searchSection" type="button"><span class="nav-icon">⌕</span><span>جست‌وجو</span></button><button class="nav-button" data-tab="linkSection" type="button"><span class="nav-icon">▶</span><span>لینک ویدیو</span></button><button class="nav-button" data-tab="downloadsSection" type="button"><span class="nav-badge" id="navBadge"></span><span class="nav-icon">⇩</span><span>دانلودها</span></button><button class="nav-button" data-tab="moreSection" type="button"><span class="nav-icon">☰</span><span>بیشتر</span></button></nav><div id="netBanner" class="net-banner" role="status">اتصال اینترنت قطع است؛ دوباره که وصل شد ادامه بده.</div>
+<button id="dlPill" class="dl-pill" type="button" hidden>📥 دانلود شروع شد · باز کردن دانلودهای گوشی ›</button>
 <div id="dlSheet" class="dl-sheet" hidden role="dialog" aria-modal="true" aria-live="polite"><div class="dl-sheet-card"><div class="dl-sheet-grip"></div>
 <div class="dl-sheet-icon" id="dlSheetIcon">⇩</div><h3 id="dlSheetTitle"></h3><p id="dlSheetText"></p><div class="dl-sheet-file" id="dlSheetFile" hidden></div>
 <div class="dl-bar"><i></i></div>
-<div class="dl-sheet-actions"><button type="button" class="primary-btn" id="dlSheetGo" hidden>رفتن به صفحهٔ دانلودها ⇩</button><button type="button" class="primary-btn" id="dlSheetRetry" hidden>↻ تلاش دوباره</button><button type="button" class="secondary-btn" id="dlSheetClose">بستن</button></div></div></div>
+<div class="dl-sheet-actions"><button type="button" class="primary-btn" id="dlSheetPhone" hidden>📂 باز کردن دانلودهای گوشی</button><button type="button" class="primary-btn" id="dlSheetCopy" hidden>📋 کپی آدرس chrome://downloads</button><button type="button" class="secondary-btn" id="dlSheetGo" hidden>دانلودهای VidPik ⇩</button><button type="button" class="primary-btn" id="dlSheetRetry" hidden>↻ تلاش دوباره</button><button type="button" class="secondary-btn" id="dlSheetClose">بستن</button></div></div></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script>
 const $=id=>document.getElementById(id);const form=$('videoForm'),urlInput=$('videoUrl'),submitBtn=$('submitBtn'),statusBox=$('status'),result=$('result'),titleBox=$('videoTitle'),uploaderBox=$('uploader'),player=$('videoPlayer'),aparatFrame=$('aparatFrame'),qualities=$('qualities');let lastVideo=null,installPrompt=null;
@@ -343,7 +391,7 @@ player.addEventListener('error',()=>{
 });
 function toast(message){const t=$('toast');t.textContent=message;t.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.remove('show'),3500)}
 function setStatus(message,error=false){statusBox.textContent=message;statusBox.classList.toggle('error',error)}
-function showTab(id){document.querySelectorAll('.section').forEach(s=>s.classList.toggle('active',s.id===id));document.querySelectorAll('.nav-button').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));$('top').classList.toggle('home-active',id==='homeSection');$('top').classList.toggle('search-active',id==='searchSection');const homeAd=$('adHome');if(homeAd){homeAd.hidden=id!=='homeSection';homeAd.style.display=id==='homeSection'?'':'none'}if(id==='downloadsSection')renderDownloads();if(id==='homeSection')loadPublicAds();if(id==='moreSection')loadMyFeedbackReplies();window.scrollTo({top:0,behavior:'smooth'})}
+function showTab(id){if(id==='homeSection')id='searchSection';document.querySelectorAll('.section').forEach(s=>s.classList.toggle('active',s.id===id));document.querySelectorAll('.nav-button').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));$('top').classList.toggle('home-active',id==='homeSection');$('top').classList.toggle('search-active',id==='searchSection');if(id==='downloadsSection')renderDownloads();if(id==='moreSection')loadMyFeedbackReplies();window.scrollTo({top:0,behavior:'smooth'})}
 
 function feedbackSessionId(){
   let sid=localStorage.getItem('vp_analytics_sid');
@@ -479,16 +527,28 @@ if(!navigator.share){sh.style.display='none'}else sh.addEventListener('click',()
 function isHlsDl(x){return !!x&&(x.kind==='hls'||/\.m3u8(\?|#|$)/i.test(x.url||'')||/hls/i.test(x.quality||''))}
 const dlSheetEl=$('dlSheet');let dlRetry=null;
 function openDlSheet(state,o={}){
-dlSheetEl.hidden=false;dlSheetEl.className='dl-sheet'+(state==='ok'?' ok':state==='err'?' err':'');
-$('dlSheetIcon').textContent=state==='ok'?'✓':state==='err'?'✕':'⇩';
+dlSheetEl.hidden=false;$('dlPill').hidden=true;clearTimeout(vpPillTimer);dlSheetEl.className='dl-sheet'+(state==='ok'?' ok':state==='err'?' err':state==='help'?' help':'');
+$('dlSheetIcon').textContent=state==='ok'?'✓':state==='err'?'✕':state==='help'?'📂':'⇩';
 $('dlSheetTitle').textContent=o.title||'';$('dlSheetText').textContent=o.text||'';
 const f=$('dlSheetFile');f.hidden=!o.file;f.textContent=o.file||'';
-$('dlSheetGo').hidden=state!=='ok';$('dlSheetRetry').hidden=state!=='err'||!o.retry;dlRetry=o.retry||null;
+$('dlSheetGo').hidden=state!=='ok';$('dlSheetPhone').hidden=state!=='ok';$('dlSheetCopy').hidden=state!=='help';$('dlSheetRetry').hidden=state!=='err'||!o.retry;dlRetry=o.retry||null;
 }
-function closeDlSheet(){dlSheetEl.hidden=true}
+let vpPillTimer=0,vpLastDl=0;
+function closeDlSheet(){dlSheetEl.hidden=true;if(vpLastDl&&Date.now()-vpLastDl<60000){const p=$('dlPill');p.hidden=false;clearTimeout(vpPillTimer);vpPillTimer=setTimeout(()=>{p.hidden=true},15000)}}
+function showPhoneDlHelp(){openDlSheet('help',{title:'دانلودهای گوشی را این‌طور باز کن',text:'• کروم: منوی ⋮ (بالا) ← «دانلودها»\n• سامسونگ اینترنت: منوی ☰ ← «دانلودها»\n• یا برنامهٔ «فایل‌ها / My Files» ← پوشهٔ Downloads\n\nفیلم همان‌جا با اسم خودش ذخیره می‌شود.'})}
+function openPhoneDownloads(){
+$('dlPill').hidden=true;clearTimeout(vpPillTimer);
+if(!/Android/i.test(navigator.userAgent)){showPhoneDlHelp();return}
+let left=false;const onHide=()=>{if(document.hidden)left=true};document.addEventListener('visibilitychange',onHide);
+try{location.href='intent:#Intent;action=android.intent.action.VIEW_DOWNLOADS;end'}catch{}
+setTimeout(()=>{document.removeEventListener('visibilitychange',onHide);if(!left)showPhoneDlHelp()},1400)}
+$('dlSheetPhone').addEventListener('click',openPhoneDownloads);
+$('dlPill').addEventListener('click',openPhoneDownloads);
+$('openPhoneDl')&&$('openPhoneDl').addEventListener('click',openPhoneDownloads);
+$('dlSheetCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText('chrome://downloads');toast('کپی شد؛ در نوار آدرس کروم بچسبان و Enter بزن.')}catch{toast('آدرس: chrome://downloads')}});
 $('dlSheetClose').addEventListener('click',closeDlSheet);
 dlSheetEl.addEventListener('click',e=>{if(e.target===dlSheetEl)closeDlSheet()});
-$('dlSheetGo').addEventListener('click',()=>{closeDlSheet();showTab('downloadsSection')});
+$('dlSheetGo').addEventListener('click',()=>{dlSheetEl.hidden=true;showTab('downloadsSection')});
 $('dlSheetRetry').addEventListener('click',()=>{const f=dlRetry;closeDlSheet();if(f)f()});
 document.querySelectorAll('[data-go-downloads]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();showTab('downloadsSection')}));
 updateNavBadge();
@@ -516,7 +576,8 @@ const anchor=document.createElement('a');anchor.href=directUrl;anchor.download=f
 document.body.append(anchor);anchor.click();anchor.remove();
 trackDownload('download_started',item);updateNavBadge();
 try{navigator.vibrate&&navigator.vibrate(35)}catch{}
-openDlSheet('ok',{title:'دانلود شروع شد ✓',text:'فایل به دانلودر گوشی سپرده شد و در اعلان‌ها پیشرفتش را می‌بینی. می‌توانی از برنامه بیرون بروی یا فیلم دیگری انتخاب کنی.'+(info.size?' حجم فایل: \u2066'+formatBytes(info.size)+'\u2069.':''),file:title+' · '+quality});
+vpLastDl=Date.now();
+openDlSheet('ok',{title:'دانلود شروع شد ✓',text:'فایل به دانلودر گوشی سپرده شد. پیشرفتش را در اعلان‌ها می‌بینی، یا با دکمهٔ پایین مستقیم وارد دانلودهای گوشی شو.'+(info.size?' حجم فایل: \u2066'+formatBytes(info.size)+'\u2069.':''),file:title+' · '+quality});
 if($('downloadsSection').classList.contains('active'))renderDownloads();
 }
 async function downloadItem(item,button){
@@ -669,8 +730,37 @@ form.addEventListener('submit',async event=>{event.preventDefault();const raw=ur
 let searchPage=1,searchTerm='',searchHasMore=false,searchBusy=false,searchNext='';
 async function performSearch(append=false){const q=append?searchTerm:$('searchQuery').value.trim();if(!q||searchBusy)return;const btn=$('searchBtn'),status=$('searchStatus'),box=$('searchResults'),more=$('loadMoreResults');if(!append){searchTerm=q;searchPage=1;searchNext='';box.replaceChildren();box.insertAdjacentHTML('beforeend','<div class="skel-card"><div class="skel"></div><div><span class="skel"></span><span class="skel"></span></div></div>'.repeat(4));}searchBusy=true;btn.disabled=true;btn.textContent='در حال جست‌وجو…';more.disabled=true;status.textContent=append?'در حال دریافت ویدیوهای بیشتر…':'در حال جست‌وجوی ویدیوهای آپارات…';status.classList.remove('error');try{const r=await fetch('/api/search?q='+encodeURIComponent(q)+'&page='+searchPage+(append&&searchNext?'&next='+encodeURIComponent(searchNext):''));box.querySelectorAll('.skel-card').forEach(e=>e.remove());const data=await r.json();if(!r.ok)throw new Error(data.error||'جست‌وجو ناموفق بود.');if(!Array.isArray(data.items)||!data.items.length){if(!append)status.textContent='ویدیوی قابل‌پشتیبانی در آپارات پیدا نشد. نام فیلم دیگری را جست‌وجو کن یا لینک مستقیم آپارات را در بخش لینک ویدیو وارد کن.';searchHasMore=false;more.style.display='none';return}const seen=new Set([...box.querySelectorAll('[data-result-url]')].map(el=>el.dataset.resultUrl));const items=data.items.filter(item=>item.isAparat&&item.url&&/^https:\/\/(?:www\.)?aparat\.(?:com|ir)\/v\/[a-zA-Z0-9_-]{3,40}(?:[/?#]|$)/i.test(item.url)&&!seen.has(item.url));items.forEach(item=>{const card=document.createElement('article');card.className='result-item';card.dataset.resultUrl=item.url;if(item.thumbnail){const img=document.createElement('img');img.className='thumb';img.src=item.thumbnail;img.alt='';img.loading='lazy';img.onerror=()=>img.remove();card.append(img)}const info=document.createElement('div');info.className='result-info';const title=document.createElement('div');title.className='result-title';title.textContent=item.title||'نتیجهٔ وب';const sub=document.createElement('div');sub.className='result-sub';sub.textContent=item.source||item.uploader||'وب';info.append(title,sub);if(item.snippet){const snippet=document.createElement('div');snippet.className='result-sub';snippet.style.lineHeight='1.8';snippet.textContent=item.snippet;info.append(snippet)}const actions=document.createElement('div');actions.className='result-actions';const open=document.createElement('button');open.className='primary-btn';open.type='button';open.textContent='تماشا / کیفیت‌ها';open.addEventListener('click',()=>{showTab('linkSection');urlInput.value=item.url;form.requestSubmit()});const quick=document.createElement('button');quick.className='secondary-btn';quick.type='button';quick.textContent='⬇ دانلود سریع';quick.addEventListener('click',async()=>{quick.disabled=true;quick.textContent='در حال آماده‌سازی…';try{const rr=await fetch('/api/resolve?url='+encodeURIComponent(item.url));const resolved=await rr.json();if(!rr.ok)throw new Error(resolved.error||'دریافت لینک دانلود ناموفق بود.');const choices=(resolved.downloads||[]).filter(x=>!isHlsDl(x));if(!choices.length)throw new Error('لینک دانلود مستقیم برای این فیلم پیدا نشد.');const choice=choices[0];const downloadButton=document.createElement('button');downloadButton.type='button';downloadButton.className='quality-button';downloadButton.textContent='⬇ '+(choice.quality||'دانلود');downloadButton.style.marginTop='8px';info.append(downloadButton);quick.textContent='به صف دانلود اضافه شد';await window.downloadAny({...choice,title:resolved.title||item.title||'ویدیوی آپارات',uploader:resolved.uploader||item.uploader||'',source:item.url,thumbnail:resolved.thumbnail||item.thumbnail||''},downloadButton)}catch(error){quick.disabled=false;quick.textContent='⬇ تلاش دوباره';toast(error.message||'آماده‌سازی دانلود ناموفق بود.')}});actions.append(open,quick);info.append(actions);card.append(info);box.append(card)});status.textContent='ویدیوهای آپارات: '+box.children.length;window.vpVerifyResults(box,status);searchHasMore=Boolean(data.hasMore);searchNext=String(data.next||'');searchPage++;more.style.display=searchHasMore?'block':'none';if(!items.length&&!append)status.textContent='ویدیوی جدیدی از آپارات پیدا نشد.'}catch(err){status.textContent=err.message||'جست‌وجو ناموفق بود.';status.classList.add('error');more.style.display='none'}finally{box.querySelectorAll('.skel-card').forEach(e=>e.remove());searchBusy=false;btn.disabled=false;btn.textContent='جست‌وجو';more.disabled=false}}
 $('searchForm').addEventListener('submit',event=>{event.preventDefault();performSearch(false)});$('loadMoreResults').addEventListener('click',()=>{if(searchHasMore)performSearch(true)});
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});window.addEventListener('appinstalled',()=>toast('VidPik به دستگاه اضافه شد.'));async function installApp(){if(installPrompt){installPrompt.prompt();const choice=await installPrompt.userChoice;toast(choice.outcome==='accepted'?'درخواست نصب پذیرفته شد.':'نصب لغو شد.');installPrompt=null}else{$('installHelp').classList.add('show');$('installInfo').scrollIntoView({behavior:'smooth',block:'center'});toast('راهنمای نصب نمایش داده شد.')}}$('openInstall').addEventListener('click',installApp);$('installNow').addEventListener('click',installApp);$('showInstallHelp').addEventListener('click',()=>$('installHelp').classList.toggle('show'));if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));async function loadPublicAds(){try{const homeSection=$('homeSection'),homeAd=$('adHome');if(!homeSection||!homeAd||!homeSection.classList.contains('active')){if(homeAd){homeAd.hidden=true;homeAd.style.display='none'}return}homeAd.hidden=false;homeAd.style.display='';const r=await fetch('/api/ads',{cache:'no-store'});if(!r.ok)return;const data=await r.json();const ads=data.ads||{};const slots={home:$('adHome')};Object.entries(slots).forEach(([key,box])=>{const ad=ads[key];if(!ad||!ad.enabled||!ad.url)return;let target;try{target=new URL(ad.url,location.href);if(!['http:','https:'].includes(target.protocol))return}catch{return}box.replaceChildren();const label=document.createElement('span');label.className='ad-slot-label';label.textContent='تبلیغات';const link=document.createElement('a');link.href=target.href;link.target='_blank';link.rel='noopener noreferrer sponsored';if(ad.image){try{const imgUrl=new URL(ad.image,location.href);if(['http:','https:'].includes(imgUrl.protocol)){const img=document.createElement('img');img.src=imgUrl.href;img.alt=ad.title||'تبلیغ';img.loading='lazy';link.append(img)}}catch{}}const copy=document.createElement('div');copy.className='ad-slot-copy';const title=document.createElement('strong');title.textContent=ad.title||'پیشنهاد ویژه';const desc=document.createElement('p');desc.textContent=ad.text||'';const cta=document.createElement('span');cta.className='ad-slot-cta';cta.textContent=(ad.button||'مشاهده تبلیغ')+' ↗';copy.append(title,desc,cta);link.append(copy);link.addEventListener('click',()=>fetch('/api/track',{method:'POST',headers:{'content-type':'application/json'},keepalive:true,body:JSON.stringify({type:'ad_click',adId:key,page:key})}).catch(()=>{}));box.append(label,link);box.classList.add('show');fetch('/api/track',{method:'POST',headers:{'content-type':'application/json'},keepalive:true,body:JSON.stringify({type:'ad_impression',adId:key,page:key})}).catch(()=>{})})}catch{}}
-loadPublicAds();
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});window.addEventListener('appinstalled',()=>toast('VidPik به دستگاه اضافه شد.'));async function installApp(){if(installPrompt){installPrompt.prompt();const choice=await installPrompt.userChoice;toast(choice.outcome==='accepted'?'درخواست نصب پذیرفته شد.':'نصب لغو شد.');installPrompt=null}else{$('installHelp').classList.add('show');$('installInfo').scrollIntoView({behavior:'smooth',block:'center'});toast('راهنمای نصب نمایش داده شد.')}}$('openInstall').addEventListener('click',installApp);$('installNow').addEventListener('click',installApp);$('showInstallHelp').addEventListener('click',()=>$('installHelp').classList.toggle('show'));if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));/* ===== VidPik ads: native, labelled, never blocking ===== */
+let vpAdPromise=null;
+function vpGetAd(){if(!vpAdPromise){vpAdPromise=fetch('/api/ads',{cache:'no-store'}).then(r=>r.ok?r.json():{}).then(d=>{const ad=(d&&d.ads||{}).home;if(!ad||!ad.enabled||!ad.url)return null;try{const t=new URL(ad.url,location.href);if(!['http:','https:'].includes(t.protocol))return null;return{...ad,href:t.href}}catch{return null}}).catch(()=>null)}return vpAdPromise}
+function vpAdTrack(type,place){fetch('/api/track',{method:'POST',headers:{'content-type':'application/json'},keepalive:true,body:JSON.stringify({type,adId:'home',page:place})}).catch(()=>{})}
+const vpAdSeen=('IntersectionObserver'in window)?new IntersectionObserver(entries=>{entries.forEach(en=>{if(en.isIntersecting&&en.intersectionRatio>=.5){const el=en.target;vpAdSeen.unobserve(el);vpAdTrack('ad_impression',el.dataset.place||'home')}})},{threshold:[.5]}):null;
+function vpBuildAd(ad,place){
+const box=document.createElement('aside');box.className='vp-ad';box.dataset.place=place;box.setAttribute('aria-label','تبلیغ');
+const a=document.createElement('a');a.href=ad.href;a.target='_blank';a.rel='noopener noreferrer sponsored';
+const media=document.createElement('div');media.className='vp-ad-media';media.textContent='✦';
+if(ad.image){try{const u=new URL(ad.image,location.href);if(['http:','https:'].includes(u.protocol)){const img=document.createElement('img');img.src=u.href;img.alt='';img.loading='lazy';img.onerror=()=>img.remove();media.append(img)}}catch{}}
+const body=document.createElement('div');body.className='vp-ad-body';
+const badge=document.createElement('span');badge.className='vp-ad-badge';badge.textContent='تبلیغ';
+const title=document.createElement('strong');title.className='vp-ad-title';title.textContent=ad.title||'پیشنهاد ویژه';
+body.append(badge,title);
+if(ad.text){const p=document.createElement('p');p.className='vp-ad-text';p.textContent=ad.text;body.append(p)}
+const cta=document.createElement('span');cta.className='vp-ad-cta';cta.textContent=(ad.button||'مشاهده')+' ↗';
+a.append(media,body,cta);a.addEventListener('click',()=>vpAdTrack('ad_click',place));box.append(a);
+if(vpAdSeen)vpAdSeen.observe(box);else vpAdTrack('ad_impression',place);
+return box}
+async function vpMountSlot(id,place){const slot=$(id);if(!slot||slot.firstChild)return;const ad=await vpGetAd();if(!ad||slot.firstChild)return;slot.append(vpBuildAd(ad,place))}
+let vpFeedBusy=false;
+async function vpPlaceFeedAds(){if(vpFeedBusy)return;const box=$('searchResults');if(!box)return;vpFeedBusy=true;try{const ad=await vpGetAd();if(!ad)return;
+const cards=[...box.children].filter(el=>el.classList.contains('result-item'));
+[3,11,19].forEach(pos=>{if(cards.length<pos)return;const ref=cards[pos-1];const nx=ref.nextElementSibling;if(nx&&nx.classList.contains('vp-ad'))return;ref.after(vpBuildAd(ad,'search_feed'))})}finally{vpFeedBusy=false}}
+(function(){const box=$('searchResults');if(!box||!window.MutationObserver)return;let t=0;new MutationObserver(()=>{clearTimeout(t);t=setTimeout(vpPlaceFeedAds,120)}).observe(box,{childList:true})})();
+vpMountSlot('adStart','start');vpMountSlot('adResult','result');vpMountSlot('adDownloads','downloads');
+/* landing: suggestion chips + hide start panel once results exist */
+(function(){const panel=$('startPanel'),box=$('searchResults');if(!panel||!box)return;
+const sync=()=>{panel.hidden=box.children.length>0};if(window.MutationObserver)new MutationObserver(sync).observe(box,{childList:true});sync();
+document.querySelectorAll('#startChips [data-q]').forEach(b=>b.addEventListener('click',()=>{$('heroSearch').value=b.dataset.q;runHeroSearch()}));
+document.querySelectorAll('.nav-button').forEach(n=>n.classList.toggle('active',n.dataset.tab==='searchSection'))})();
 renderDownloads();
 loadMyFeedbackReplies();
 </script>
