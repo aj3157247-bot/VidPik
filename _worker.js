@@ -252,23 +252,26 @@ async function checkVideo(id) {
     "referer": "https://www.aparat.com/",
     "user-agent": FETCH_UA
   };
+  let pageSaysMissing = false;
   try {
     const r = await fetch("https://www.aparat.com/v/" + encodeURIComponent(id), { headers, redirect: "follow" });
-    if (r.status === 404 || r.status === 410) return "missing";
-    if (r.ok) {
+    if (r.status === 404 || r.status === 410) pageSaysMissing = true;
+    else if (r.ok) {
       const t = await r.text();
-      if (/صفحه\s*مورد\s*نظر\s*شما\s*پیدا\s*نشد|خطای\s*(404|۴۰۴)/.test(t)) return "missing";
-      const m = t.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)/i) || t.match(/<title>([^<]+)/i);
-      if (m && !GENERIC_TITLE_RE.test(m[1])) return "ok";
+      if (/صفحه\s*مورد\s*نظر\s*شما\s*پیدا\s*نشد|خطای\s*(404|۴۰۴)/.test(t)) pageSaysMissing = true;
+      else {
+        const m = t.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)/i) || t.match(/<title>([^<]+)/i);
+        if (m && !GENERIC_TITLE_RE.test(m[1])) return "ok";
+      }
     }
   } catch (_) {}
+  // The page alone is not trusted: a video is "missing" only when Aparat's API ALSO says so.
   try {
     const r = await fetch(API_BASE + encodeURIComponent(id), { headers, redirect: "follow" });
-    if (r.status === 404) return "missing";
     if (r.ok) {
       const j = await r.json().catch(() => null);
       if (j && (j.data || j.video)) return "ok";
-    }
+    } else if (r.status === 404 && pageSaysMissing) return "missing";
   } catch (_) {}
   return "unknown";
 }
@@ -638,6 +641,43 @@ function pageIdFor(provider, raw) {
   }
   return { id: "", pageUrl: u.href };
 }
+async function probeMedia(url, referer) {
+  const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 7000);
+  try {
+    const r = await fetch(url, { method: "GET", headers: { ...upstreamIdentity({ referer }), "accept": "video/*,*/*;q=0.8", "user-agent": FETCH_UA, "range": "bytes=0-0" }, redirect: "follow", signal: ctl.signal });
+    try { await r.body?.cancel(); } catch {}
+    if (!publicHttps(r.url || url)) return { ok: false };
+    if (!r.ok && r.status !== 206) return { ok: false, status: r.status };
+    const type = (r.headers.get("content-type") || "").toLowerCase();
+    if (type.includes("text/html") || type.includes("application/json") || /mpegurl/.test(type)) return { ok: false, status: r.status, type };
+    const m = (r.headers.get("content-range") || "").match(/\/(\d+)\s*$/);
+    const size = m ? Number(m[1]) : (r.status === 206 ? 0 : Number(r.headers.get("content-length")) || 0);
+    return { ok: true, status: r.status, rangeOk: r.status === 206, size, type };
+  } catch { return null; }          // timeout / network error: unknown, keep the candidate
+  finally { clearTimeout(timer); }
+}
+const GENERIC_Q = "کیفیت موجود";
+function qNum(q) { return Number((String(q).match(/\d{3,4}/) || [0])[0]); }
+// Collapses duplicate files (same byte size), keeps one download link per quality and picks the best files for in-page playback.
+function groupCandidates(cands, probes) {
+  const groups = []; const bySize = new Map();
+  cands.forEach((c, i) => {
+    const pr = probes[i];
+    if (pr && pr.ok === false) return;
+    const size = (pr && pr.size) || c.sizeBytes || 0;
+    let g = size ? bySize.get(size) : null;
+    if (!g) { g = { size, quality: GENERIC_Q, dlUrl: "", playUrl: "", anyUrl: c.url, rangeOk: false, probed: Boolean(pr) }; groups.push(g); if (size) bySize.set(size, g); }
+    if (c.quality !== GENERIC_Q && g.quality === GENERIC_Q) g.quality = c.quality;
+    if (c.via === "anchor" && !g.dlUrl) g.dlUrl = c.url;
+    if (["source", "meta", "jsonld"].includes(c.via) && !g.playUrl) g.playUrl = c.url;
+    if (pr && pr.rangeOk) g.rangeOk = true;
+  });
+  const labeled = groups.filter(g => g.quality !== GENERIC_Q);
+  const downloads = (labeled.length ? labeled : groups).sort((a, b) => qNum(b.quality) - qNum(a.quality));
+  const score = g => (g.rangeOk ? 0 : 1000) + (g.playUrl ? 0 : 60) + (g.quality === GENERIC_Q ? 120 : Math.abs(qNum(g.quality) - 360));
+  const playback = [...groups].sort((a, b) => score(a) - score(b));
+  return { downloads, playback };
+}
 async function resolveFromPage(raw, provider, env, origin) {
   if (!env?.VIDPIK_ADMIN_SECRET) throw new Error("برای منبع‌های جدید باید متغیر VIDPIK_ADMIN_SECRET در تنظیمات Cloudflare تعریف شده باشد.");
   const { pageUrl } = pageIdFor(provider, raw);
@@ -650,11 +690,15 @@ async function resolveFromPage(raw, provider, env, origin) {
   if (!provider.hosts.includes(finalHost)) throw new Error("صفحه به دامنهٔ دیگری هدایت شد؛ ادامه داده نشد.");
   const html = await response.text();
   const page = extractPageVideos(html, response.url || pageUrl, hostHintFor(provider));
-  const downloads = [];
-  for (const item of page.items.slice(0, 12)) {
-    const token = await signMediaUrl(env, origin, item.url, provider.referer);
-    if (token) downloads.push({ quality: item.quality, url: token, type: "video/mp4", kind: "file", sizeHint: item.sizeBytes || 0 });
-  }
+  const cands = page.items.slice(0, 14);
+  const probes = await Promise.all(cands.map(c => probeMedia(c.url, provider.referer)));
+  const grouped = groupCandidates(cands, probes);
+  const mk = async (g, url) => {
+    const token = await signMediaUrl(env, origin, url, provider.referer);
+    return token ? { quality: g.quality, url: token, type: "video/mp4", kind: "file", sizeHint: g.size || 0, rangeOk: g.rangeOk } : null;
+  };
+  const downloads = (await Promise.all(grouped.downloads.map(g => mk(g, g.dlUrl || g.anyUrl)))).filter(Boolean);
+  const mediaSources = (await Promise.all(grouped.playback.map(g => mk(g, g.playUrl || g.dlUrl || g.anyUrl)))).filter(Boolean);
   let thumbnail = "";
   try { const t = new URL(page.thumbnail, response.url || pageUrl); if (t.protocol === "https:" || t.protocol === "http:") { t.protocol = "https:"; thumbnail = t.href; } } catch {}
   return {
@@ -663,7 +707,7 @@ async function resolveFromPage(raw, provider, env, origin) {
     uploader: page.uploader,
     thumbnail,
     downloads,
-    mediaSources: downloads,
+    mediaSources,
     downloadAllowed: downloads.length > 0,
     embedUrl: "",
     warning: downloads.length ? "" : "لینک دانلود مستقیم در صفحهٔ " + provider.name + " پیدا نشد (ممکن است ویدیو دانلودناپذیر باشد)."
@@ -1095,14 +1139,15 @@ const vidpikWorker = {
           }
           return json({ error: "لیست پخش معتبر نبود." }, 502);
         }
+        const rangeSupported = upstream.status === 206 || /bytes/i.test(upstream.headers.get("accept-ranges") || "");
         const headers = new Headers({
-          "content-type": contentType,
+          "content-type": /^video\//.test(contentType) ? contentType : "video/mp4",
           "content-disposition": "inline",
           "cache-control": "no-store, no-transform",
           "x-content-type-options": "nosniff",
-          "accept-ranges": upstream.headers.get("accept-ranges") || "bytes"
+          "accept-ranges": rangeSupported ? "bytes" : "none"
         });
-        for (const name of ["content-length", "content-range", "accept-ranges"]) {
+        for (const name of ["content-length", "content-range"]) {
           const value = upstream.headers.get(name);
           if (value) headers.set(name, value);
         }
@@ -1152,7 +1197,7 @@ const vidpikWorker = {
         const contentRange = upstream.headers.get("content-range") || "";
         const match = contentRange.match(/\/(\d+)\s*$/);
         const size = match ? Number(match[1]) : (upstream.status === 206 ? 0 : Number(upstream.headers.get("content-length")) || 0);
-        return json({ ok: true, size, type: type || "video/mp4", extension: dlExt(type), fileName: dlSafeName(url.searchParams.get("name")) });
+        return json({ ok: true, size, rangeOk: upstream.status === 206, type: type || "video/mp4", extension: dlExt(type), fileName: dlSafeName(url.searchParams.get("name")) });
       } catch {
         return json({ ok: false, error: "اتصال با منبع فایل برقرار نشد. دوباره تلاش کن." }, 502);
       }
