@@ -471,6 +471,264 @@ async function adminApi(request, env, url) {
   return json({error:"مسیر مدیریت پیدا نشد."},404);
 }
 
+/* ===================== Multi-source providers (Aparat, Namasha, extra sites) ===================== */
+const PROVIDERS = {
+  aparat:  { id: "aparat",  name: "آپارات", hosts: ["aparat.com", "www.aparat.com", "m.aparat.com"], referer: "https://www.aparat.com/" },
+  namasha: { id: "namasha", name: "نماشا",  hosts: ["namasha.com", "www.namasha.com", "m.namasha.com"], referer: "https://www.namasha.com/" }
+};
+// Owner-defined extra sites, e.g. VIDPIK_EXTRA_SITES="example.ir:نام سایت, other.com:دیگر"
+function extraProviders(env) {
+  const list = [];
+  for (const part of String(env?.VIDPIK_EXTRA_SITES || "").split(",")) {
+    const [hostRaw, ...nameParts] = part.split(":");
+    const host = String(hostRaw || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) continue;
+    const bare = host.replace(/^www\./, "");
+    list.push({ id: "x-" + bare.replace(/[^a-z0-9]/g, "-"), name: (nameParts.join(":").trim() || bare).slice(0, 40), hosts: [bare, "www." + bare, "m." + bare], referer: "https://" + (host.startsWith("www.") ? host : "www." + bare) + "/", generic: true });
+  }
+  return list;
+}
+function detectProvider(raw, env) {
+  let host = "";
+  try { const u = new URL(raw); if (u.protocol !== "https:" && u.protocol !== "http:") return null; host = u.hostname.toLowerCase(); } catch { return null; }
+  for (const p of [...Object.values(PROVIDERS), ...extraProviders(env)]) if (p.hosts.includes(host)) return p;
+  return null;
+}
+
+/* ---- Signed media links: lets us proxy files from CDNs we cannot predict, while clients can never forge a URL ---- */
+const MEDIA_TOKEN_PATH = "/api/m/";
+function publicHttps(raw) {
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:" || u.username || u.password) return false;
+    const h = u.hostname.toLowerCase();
+    if (h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") || h.includes(":") || /^[\d.]+$/.test(h)) return false;
+    return h.includes(".");
+  } catch { return false; }
+}
+async function signMediaUrl(env, origin, upstream, referer) {
+  if (!env?.VIDPIK_ADMIN_SECRET || !publicHttps(upstream)) return null;
+  const payload = b64url(encoder.encode(JSON.stringify({ u: upstream, r: referer || "", e: Math.floor(Date.now() / 1000) + 6 * 3600 })));
+  const sig = b64url((await hmac("media:" + env.VIDPIK_ADMIN_SECRET, payload)).slice(0, 24));
+  return origin + MEDIA_TOKEN_PATH + payload + "." + sig;
+}
+async function openMediaToken(env, raw, origin) {
+  if (!env?.VIDPIK_ADMIN_SECRET) return null;
+  try {
+    const u = new URL(raw);
+    if (u.origin !== origin || !u.pathname.startsWith(MEDIA_TOKEN_PATH)) return null;
+    const parts = u.pathname.slice(MEDIA_TOKEN_PATH.length).split(".");
+    if (parts.length !== 2) return null;
+    const expected = (await hmac("media:" + env.VIDPIK_ADMIN_SECRET, parts[0])).slice(0, 24);
+    const actual = fromB64url(parts[1]);
+    if (expected.length !== actual.length) return null;
+    let diff = 0; for (let i = 0; i < expected.length; i++) diff |= expected[i] ^ actual[i];
+    if (diff) return null;
+    const data = JSON.parse(new TextDecoder().decode(fromB64url(parts[0])));
+    if (!data || typeof data.u !== "string" || data.e < Math.floor(Date.now() / 1000) || !publicHttps(data.u)) return null;
+    return { url: data.u, referer: String(data.r || "") };
+  } catch { return null; }
+}
+// Resolves a client-supplied media URL to {url, referer, trusted}. Aparat CDN hosts stay on the static allow-list;
+// everything else must be a link this Worker signed itself.
+async function mediaTarget(raw, env, origin) {
+  if (safeMediaUrl(raw)) return { url: raw, referer: "https://www.aparat.com/", trusted: false };
+  const opened = await openMediaToken(env, raw, origin);
+  if (opened) return { url: opened.url, referer: opened.referer || "", trusted: true };
+  return null;
+}
+function upstreamIdentity(target) {
+  const referer = target?.referer || "https://www.aparat.com/";
+  let origin = "https://www.aparat.com";
+  try { origin = new URL(referer).origin; } catch {}
+  return { "origin": origin, "referer": referer };
+}
+function targetOk(target, finalUrl) { return target.trusted ? publicHttps(finalUrl) : safeMediaUrl(finalUrl); }
+
+/* ---- Generic page extractor (pure function, unit-tested) ---- */
+const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
+function latinDigits(s) {
+  return String(s || "").replace(/[۰-۹]/g, d => String(PERSIAN_DIGITS.indexOf(d))).replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/٫/g, ".").replace(/٬/g, ",");
+}
+function decodeEntities(s) {
+  return String(s || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0*39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(Number(n), 0x10ffff))).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(Math.min(parseInt(n, 16), 0x10ffff)));
+}
+function parseSizeBytes(text) {
+  const m = latinDigits(text).match(/([\d]+(?:[.,]\d+)?)\s*(گیگابایت|مگابایت|کیلوبایت|GB|MB|KB)/i);
+  if (!m) return 0;
+  const n = parseFloat(m[1].replace(",", "."));
+  const unit = m[2].toLowerCase();
+  const mult = (unit === "گیگابایت" || unit === "gb") ? 1073741824 : (unit === "مگابایت" || unit === "mb") ? 1048576 : 1024;
+  return Math.round(n * mult);
+}
+function metaContent(html, key) {
+  const re1 = new RegExp("<meta[^>]+(?:property|name)=[\"']" + key + "[\"'][^>]*content=[\"']([^\"']*)", "i");
+  const re2 = new RegExp("<meta[^>]+content=[\"']([^\"']*)[\"'][^>]*(?:property|name)=[\"']" + key + "[\"']", "i");
+  const m = html.match(re1) || html.match(re2);
+  return m ? decodeEntities(m[1]).trim() : "";
+}
+function hostHintFor(provider) { return String((provider.hosts[0] || "").replace(/^www\./, "").split(".")[0] || ""); }
+function extractPageVideos(html, pageUrl, hostHint = "") {
+  const out = { title: "", description: "", thumbnail: "", uploader: "", items: [] };
+  const seen = new Map();
+  const add = (href, quality, via, sizeBytes) => {
+    if (!href) return;
+    let abs;
+    try { abs = new URL(decodeEntities(href).trim().replace(/\\\//g, "/"), pageUrl).href; } catch { return; }
+    abs = abs.replace(/^http:\/\//i, "https://");
+    if (!publicHttps(abs)) return;
+    if (/\.(m3u8|mpd)(\?|#|$)/i.test(abs)) return;            // segmented streams are intentionally not supported
+    if (/\.(jpe?g|png|gif|webp|svg|vtt|srt|css|js)(\?|#|$)/i.test(abs)) return;
+    const guess = abs.match(/(\d{3,4})p(?![a-z])/i);
+    const q = quality || (guess ? guess[1] + "p" : "کیفیت موجود");
+    const prev = seen.get(abs);
+    if (prev) { if (prev.quality === "کیفیت موجود" && q !== "کیفیت موجود") prev.quality = q; if (!prev.sizeBytes && sizeBytes) prev.sizeBytes = sizeBytes; return; }
+    const item = { url: abs, quality: q, via, sizeBytes: sizeBytes || 0 };
+    seen.set(abs, item); out.items.push(item);
+  };
+  // 1) Labelled download anchors, e.g. "دانلود کیفیت 720p ۲.۰۸ مگابایت" (most reliable, structured by the site itself)
+  for (const m of html.matchAll(/<a\b([^>]*?)>([\s\S]*?)<\/a>/gi)) {
+    const href = (m[1].match(/href\s*=\s*"([^"]*)"/i) || m[1].match(/href\s*=\s*'([^']*)'/i) || [])[1];
+    if (!href || /^(#|javascript:|mailto:|tel:)/i.test(href)) continue;
+    const text = latinDigits(decodeEntities(m[2].replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim());
+    const q = text.match(/(\d{3,4})\s*p\b/i);
+    // Accept only anchors that the site itself labels as downloads (or that live on the provider's own domain),
+    // so links typed into user descriptions/comments can never become download options.
+    const hasWord = /(دانلود|download)/i.test(text);
+    let hostOk = false;
+    try { hostOk = Boolean(hostHint) && new URL(decodeEntities(href), pageUrl).hostname.toLowerCase().includes(hostHint); } catch {}
+    if (q && (hasWord || hostOk)) add(href, q[1] + "p", "anchor", parseSizeBytes(text));
+  }
+  // 2) Structured data and players
+  const norm = html.replace(/\\u002[Ff]/g, "/").replace(/\\\//g, "/");
+  for (const key of ["og:video:secure_url", "og:video:url", "og:video", "twitter:player:stream"]) { const v = metaContent(norm, key); if (v && !/\.html?(\?|$)/i.test(v)) add(v, "", "meta"); }
+  for (const m of norm.matchAll(/"contentUrl"\s*:\s*"([^"]+)"/gi)) add(m[1], "", "jsonld");
+  for (const m of norm.matchAll(/<(?:source|video)\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi)) add(m[1], (m[0].match(/(?:label|res|title|size)\s*=\s*["'](\d{3,4})p?["']/i) || [])[1] ? (m[0].match(/(?:label|res|title|size)\s*=\s*["'](\d{3,4})p?["']/i)[1] + "p") : "", "source");
+  // 3) Last resort: any direct .mp4 URL in the page
+  const knownHosts = new Set(out.items.map(i => { try { return new URL(i.url).hostname.toLowerCase(); } catch { return ""; } }));
+  for (const m of norm.matchAll(/https?:\/\/[^"'\s<>\\]+?\.mp4(?:\?[^"'\s<>\\]*)?/gi)) {
+    let h = ""; try { h = new URL(m[0]).hostname.toLowerCase(); } catch {}
+    if (h && (knownHosts.has(h) || (hostHint && h.includes(hostHint)))) add(m[0], "", "scan");
+  }
+  // metadata
+  const ogTitle = metaContent(html, "og:title");
+  const tTag = (html.match(/<title[^>]*>([^<]+)<\/title>/i) || [])[1] || "";
+  out.title = decodeEntities(ogTitle || tTag).replace(/\s*[|\-–—]\s*(نماشا|آپارات|namasha|aparat)[^|]*$/i, "").trim();
+  out.description = metaContent(html, "og:description") || metaContent(html, "description");
+  out.thumbnail = metaContent(html, "og:image") || metaContent(html, "twitter:image");
+  const ch = out.description.match(/از\s+کانال\s+(.+?)\s*$/);
+  out.uploader = ch ? ch[1].slice(0, 120) : "";
+  out.items.sort((a, b) => (Number((b.quality.match(/\d{3,4}/) || [0])[0])) - (Number((a.quality.match(/\d{3,4}/) || [0])[0])));
+  return out;
+}
+const PAGE_HEADERS = (referer) => ({
+  "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  "accept-language": "fa-IR,fa;q=0.9,en;q=0.8",
+  "referer": referer || "https://www.google.com/",
+  "user-agent": FETCH_UA
+});
+function pageIdFor(provider, raw) {
+  const u = new URL(raw);
+  const parts = u.pathname.split("/").filter(Boolean);
+  if (provider.id === "namasha") {
+    const id = (parts[0] === "v" || parts[0] === "embed") ? parts[1] : "";
+    if (!/^[A-Za-z0-9_-]{4,24}$/.test(id || "")) throw new Error("فرمت لینک نماشا پشتیبانی نمی‌شود. لینک صفحهٔ ویدیو با قالب namasha.com/v/شناسه را وارد کن.");
+    return { id, pageUrl: "https://www.namasha.com/v/" + encodeURIComponent(id) };
+  }
+  return { id: "", pageUrl: u.href };
+}
+async function resolveFromPage(raw, provider, env, origin) {
+  if (!env?.VIDPIK_ADMIN_SECRET) throw new Error("برای منبع‌های جدید باید متغیر VIDPIK_ADMIN_SECRET در تنظیمات Cloudflare تعریف شده باشد.");
+  const { pageUrl } = pageIdFor(provider, raw);
+  let response;
+  try { response = await fetch(pageUrl, { headers: PAGE_HEADERS(provider.referer), redirect: "follow" }); }
+  catch { throw new Error("اتصال به " + provider.name + " برقرار نشد. چند لحظه بعد دوباره تلاش کن."); }
+  if (response.status === 404 || response.status === 410) return { missing: true, provider };
+  if (!response.ok) throw new Error(provider.name + " پاسخ نداد (HTTP " + response.status + "). ممکن است دسترسی سرور ما محدود شده باشد.");
+  const finalHost = new URL(response.url || pageUrl).hostname.toLowerCase();
+  if (!provider.hosts.includes(finalHost)) throw new Error("صفحه به دامنهٔ دیگری هدایت شد؛ ادامه داده نشد.");
+  const html = await response.text();
+  const page = extractPageVideos(html, response.url || pageUrl, hostHintFor(provider));
+  const downloads = [];
+  for (const item of page.items.slice(0, 12)) {
+    const token = await signMediaUrl(env, origin, item.url, provider.referer);
+    if (token) downloads.push({ quality: item.quality, url: token, type: "video/mp4", kind: "file", sizeHint: item.sizeBytes || 0 });
+  }
+  let thumbnail = "";
+  try { const t = new URL(page.thumbnail, response.url || pageUrl); if (t.protocol === "https:" || t.protocol === "http:") { t.protocol = "https:"; thumbnail = t.href; } } catch {}
+  return {
+    provider: { id: provider.id, name: provider.name },
+    title: (page.title || "ویدیوی " + provider.name).slice(0, 300),
+    uploader: page.uploader,
+    thumbnail,
+    downloads,
+    mediaSources: downloads,
+    downloadAllowed: downloads.length > 0,
+    embedUrl: "",
+    warning: downloads.length ? "" : "لینک دانلود مستقیم در صفحهٔ " + provider.name + " پیدا نشد (ممکن است ویدیو دانلودناپذیر باشد)."
+  };
+}
+// Search for Namasha: Google/SerpAPI (if configured) first, then a best-effort scrape of the site's own search page.
+function parseNamashaListing(html, baseUrl) {
+  const items = []; const seen = new Set();
+  for (const m of html.matchAll(/<a\b([^>]*?)>([\s\S]*?)<\/a>/gi)) {
+    const href = (m[1].match(/href\s*=\s*"([^"]*)"/i) || m[1].match(/href\s*=\s*'([^']*)'/i) || [])[1];
+    if (!href) continue;
+    let u; try { u = new URL(decodeEntities(href), baseUrl); } catch { continue; }
+    const idm = u.pathname.match(/^\/v\/([A-Za-z0-9_-]{4,24})(?:\/|$)/);
+    if (!idm || !/(^|\.)namasha\.com$/i.test(u.hostname) || seen.has(idm[1])) continue;
+    const inner = m[2];
+    const img = (inner.match(/<img\b[^>]*?(?:data-src|src)\s*=\s*["']([^"']+)["']/i) || [])[1] || "";
+    const alt = (inner.match(/<img\b[^>]*?alt\s*=\s*["']([^"']*)["']/i) || [])[1] || "";
+    let title = decodeEntities(inner.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim().replace(/^[\d۰-۹]{1,2}:[\d۰-۹]{2}(?::[\d۰-۹]{2})?\s*/, "");
+    title = (title || decodeEntities(alt) || (m[1].match(/title\s*=\s*"([^"]*)"/i) || [])[1] || "").slice(0, 200);
+    if (!title) continue;
+    let thumbnail = ""; try { const t = new URL(img, baseUrl); if (t.protocol === "https:" || t.protocol === "http:") { t.protocol = "https:"; thumbnail = t.href; } } catch {}
+    seen.add(idm[1]);
+    items.push({ title, url: "https://www.namasha.com/v/" + idm[1], thumbnail, snippet: "", uploader: "نماشا", source: "نماشا", provider: "namasha" });
+  }
+  return items;
+}
+async function searchNamasha(q, page, env) {
+  const items = []; let hasMore = false;
+  const push = list => { const known = new Set(items.map(i => i.url)); for (const i of list) if (!known.has(i.url)) { known.add(i.url); items.push(i); } };
+  const fromGoogle = (list) => (Array.isArray(list) ? list : []).map(item => {
+    let u; try { u = new URL(String(item.link || item.url || "")); } catch { return null; }
+    const idm = u.pathname.match(/^\/v\/([A-Za-z0-9_-]{4,24})(?:\/|$)/);
+    if (!idm || !/(^|\.)namasha\.com$/i.test(u.hostname)) return null;
+    let thumbnail = String(item.thumbnail || item.pagemap?.cse_thumbnail?.[0]?.src || item.pagemap?.cse_image?.[0]?.src || "");
+    try { const t = new URL(thumbnail); thumbnail = t.protocol === "https:" ? t.href : ""; } catch { thumbnail = ""; }
+    return { title: String(item.title || "ویدیوی نماشا").replace(/\s*[-–|]\s*نماشا\s*$/, "").slice(0, 300), url: "https://www.namasha.com/v/" + idm[1], thumbnail, snippet: String(item.snippet || "").slice(0, 400), uploader: "نماشا", source: "نماشا", provider: "namasha" };
+  }).filter(Boolean);
+  try {
+    if (env.SERPAPI_KEY) {
+      const e = new URL("https://serpapi.com/search.json");
+      e.searchParams.set("engine", "google"); e.searchParams.set("q", "site:namasha.com/v " + q); e.searchParams.set("num", "10");
+      e.searchParams.set("start", String((page - 1) * 10)); e.searchParams.set("api_key", env.SERPAPI_KEY);
+      const r = await fetch(e.toString(), { headers: { accept: "application/json" } });
+      const b = await r.json().catch(() => null);
+      if (r.ok && Array.isArray(b?.organic_results)) { push(fromGoogle(b.organic_results)); hasMore = Boolean(b.serpapi_pagination?.next); }
+    } else if (env.GOOGLE_API_KEY && env.GOOGLE_CSE_ID) {
+      const e = new URL("https://www.googleapis.com/customsearch/v1");
+      e.searchParams.set("key", env.GOOGLE_API_KEY); e.searchParams.set("cx", env.GOOGLE_CSE_ID); e.searchParams.set("q", "site:namasha.com/v " + q);
+      e.searchParams.set("num", "10"); e.searchParams.set("start", String((page - 1) * 10 + 1));
+      const r = await fetch(e.toString(), { headers: { accept: "application/json" } });
+      const b = await r.json().catch(() => null);
+      if (r.ok && Array.isArray(b?.items)) { push(fromGoogle(b.items)); hasMore = Boolean(b.queries?.nextPage?.length); }
+    }
+  } catch {}
+  if (!items.length) {
+    try {
+      const e = new URL("https://www.namasha.com/search");
+      e.searchParams.set("q", q); if (page > 1) e.searchParams.set("page", String(page));
+      const r = await fetch(e.toString(), { headers: PAGE_HEADERS("https://www.namasha.com/"), redirect: "follow" });
+      if (r.ok && /(^|\.)namasha\.com$/i.test(new URL(r.url || e.toString()).hostname)) { push(parseNamashaListing(await r.text(), r.url || e.toString())); hasMore = items.length >= 10; }
+    } catch {}
+  }
+  return { items: items.slice(0, 20), hasMore };
+}
+
 const vidpikWorker = {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -562,6 +820,12 @@ const vidpikWorker = {
       const page = Math.max(1, Math.min(20, Number.parseInt(url.searchParams.get("page") || "1", 10) || 1));
       if (!q) return json({ error: "عبارت جست‌وجو را وارد کن." }, 400);
       if (page === 1) await recordEvent(env,"search",request,{query:q});
+      if ((url.searchParams.get("src") || "").toLowerCase() === "namasha") {
+        try {
+          const found = await searchNamasha(q, page, env);
+          return json({ items: found.items, page, hasMore: found.hasMore, next: "", provider: "نماشا" });
+        } catch { return json({ error: "جست‌وجوی نماشا فعلاً پاسخ نداد. لینک مستقیم را در بخش «لینک ویدیو» وارد کن." }, 502); }
+      }
       const hostOf = value => { try { return new URL(value).hostname.replace(/^www\./i, ""); } catch { return "وب"; } };
       // Only return real Aparat video pages. General Google results are not playable videos.
       const normalize = (list) => (Array.isArray(list) ? list : []).map(item => {
@@ -581,7 +845,7 @@ const vidpikWorker = {
           snippet: String(item.snippet || item.description || "").slice(0, 500),
           uploader: host,
           source: "آپارات",
-          isAparat: true
+          isAparat: true, provider: "aparat"
         };
       }).filter(Boolean);
       try {
@@ -639,7 +903,7 @@ const vidpikWorker = {
               snippet: String(v.description || v.meta_description || "").slice(0, 500),
               uploader: String(v.sender_name || v.username || v.owner?.name || "آپارات").slice(0, 100),
               source: "جستجوی مستقیم آپارات",
-              isAparat: true
+              isAparat: true, provider: "aparat"
             };
           }).filter(Boolean);
           let next = "";
@@ -760,36 +1024,63 @@ const vidpikWorker = {
       if (request.method !== "GET") return json({ error: "فقط درخواست GET پذیرفته می‌شود." }, 405);
       const raw = url.searchParams.get("url");
       if (!raw || raw.length > 2048) return json({ error: "لینک ویدیو را وارد کن." }, 400);
-      await recordEvent(env,"resolve",request);
+      const provider = detectProvider(raw, env);
+      if (!provider) return json({ error: "این سایت پشتیبانی نمی‌شود. فعلاً لینک ویدیوهای آپارات و نماشا را وارد کن." }, 400);
+      await recordEvent(env, "resolve", request);
       try {
-        const result = await resolveAparat(raw);
-        if (result.missing) return json({ error: "این ویدیو در آپارات وجود ندارد (خطای ۴۰۴)؛ ممکن است حذف شده، خصوصی شده یا لینک اشتباه باشد. در خود آپارات هم باز نمی‌شود.", missing: true }, 404);
+        if (provider.id === "aparat") {
+          const result = await resolveAparat(raw);
+          if (result.missing) return json({ error: "این ویدیو در آپارات وجود ندارد (خطای ۴۰۴)؛ ممکن است حذف شده، خصوصی شده یا لینک اشتباه باشد.", missing: true }, 404);
+          return json({ ...result, provider: { id: "aparat", name: "آپارات" } });
+        }
+        const result = await resolveFromPage(raw, provider, env, url.origin);
+        if (result.missing) return json({ error: "این ویدیو در " + provider.name + " پیدا نشد؛ ممکن است حذف شده یا لینک اشتباه باشد.", missing: true }, 404);
         return json(result);
       } catch (error) {
         return json({ error: error instanceof Error ? error.message : "خطای نامشخص." }, 400);
       }
     }
+    // Diagnostics for non-Aparat sources: what the Worker receives and which media links it can extract.
+    if (url.pathname === "/api/provider-debug") {
+      const raw = url.searchParams.get("url") || "";
+      const provider = detectProvider(raw, env);
+      if (!provider || provider.id === "aparat") return json({ error: "یک لینک ویدیوی نماشا (یا سایت اضافه‌شده) بده." }, 400);
+      let pageUrl; try { pageUrl = pageIdFor(provider, raw).pageUrl; } catch (e) { return json({ error: e.message }, 400); }
+      try {
+        const r = await fetch(pageUrl, { headers: PAGE_HEADERS(provider.referer), redirect: "follow" });
+        const html = await r.text();
+        const page = extractPageVideos(html, r.url || pageUrl, hostHintFor(provider));
+        return json({
+          provider: provider.id, pageUrl, status: r.status, finalUrl: r.url, contentType: r.headers.get("content-type") || "", length: html.length,
+          hasSecret: Boolean(env.VIDPIK_ADMIN_SECRET), title: page.title, uploader: page.uploader, thumbnail: page.thumbnail,
+          candidates: page.items.slice(0, 12).map(i => ({ quality: i.quality, via: i.via, host: new URL(i.url).hostname, sizeBytes: i.sizeBytes, sample: i.url.slice(0, 160) })),
+          preview: html.slice(0, 300), colo: request.cf?.colo || "", country: request.cf?.country || ""
+        });
+      } catch (e) { return json({ error: String(e && e.message || e) }, 502); }
+    }
     // Inline media proxy for the internal player; forwards byte ranges for seeking.
     if (url.pathname === "/api/stream") {
       if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "فقط GET و HEAD پذیرفته می‌شود." }, 405);
-      const raw = url.searchParams.get("url");
-      if (!raw || raw.length > 4096 || !safeMediaUrl(raw)) return json({ error: "لینک فایل ویدیویی معتبر نیست." }, 400);
+      const rawParam = url.searchParams.get("url");
+      const target = rawParam && rawParam.length <= 4096 ? await mediaTarget(rawParam, env, url.origin) : null;
+      if (!target) return json({ error: "لینک فایل ویدیویی معتبر نیست." }, 400);
+      const raw = target.url;
       try {
         const upstream = await fetch(raw, {
           method: request.method,
           headers: {
             "accept": "video/*, application/vnd.apple.mpegurl, application/octet-stream;q=0.9, */*;q=0.8",
-            "origin": "https://www.aparat.com",
-            "referer": "https://www.aparat.com/",
+            ...upstreamIdentity(target),
             "user-agent": FETCH_UA,
             ...(request.headers.has("range") && !HLS_RE.test(raw) ? { "range": request.headers.get("range") } : {})
           },
           redirect: "follow"
         });
-        if (!safeMediaUrl(upstream.url || raw)) return json({ error: "منبع پخش به دامنه تأییدنشده هدایت شد." }, 502);
+        if (!targetOk(target, upstream.url || raw)) return json({ error: "منبع پخش به دامنه تأییدنشده هدایت شد." }, 502);
         if (!upstream.ok && upstream.status !== 206) return json({ error: "دریافت جریان ویدیو ناموفق بود (HTTP " + upstream.status + ")." }, 502);
         const contentType = (upstream.headers.get("content-type") || "application/octet-stream").toLowerCase();
         if (contentType.includes("text/html") || contentType.includes("application/json")) return json({ error: "منبع به‌جای ویدیو، صفحه وب برگرداند." }, 502);
+        if ((/mpegurl/.test(contentType) || HLS_RE.test(upstream.url || raw)) && target.trusted) return json({ error: "پخش قطعه‌ای (HLS) برای این منبع پشتیبانی نمی‌شود." }, 415);
         if (/mpegurl/.test(contentType) || HLS_RE.test(upstream.url || raw)) {
           const playlist = await upstream.text();
           if (playlist.includes("#EXTM3U")) {
@@ -823,10 +1114,9 @@ const vidpikWorker = {
     // Shared helpers for the download endpoints (block-scoped inside fetch()).
     const dlExt = type => /webm/i.test(type) ? "webm" : /quicktime/i.test(type) ? "mov" : "mp4";
     const dlSafeName = raw => String(raw || "VidPik-video").replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 100) || "VidPik-video";
-    const dlUpstreamHeaders = (range) => ({
+    const dlUpstreamHeaders = (range, target) => ({
       "accept": "video/*, application/octet-stream;q=0.9, */*;q=0.8",
-      "origin": "https://www.aparat.com",
-      "referer": "https://www.aparat.com/",
+      ...upstreamIdentity(target),
       "user-agent": FETCH_UA,
       ...(range ? { "range": range } : {})
     });
@@ -846,13 +1136,15 @@ const vidpikWorker = {
     // and reports its size BEFORE the phone's download manager is asked to save anything.
     if (url.pathname === "/api/info") {
       if (request.method !== "GET") return json({ ok: false, error: "فقط GET پذیرفته می‌شود." }, 405);
-      const raw = url.searchParams.get("url");
-      if (!raw || raw.length > 4096 || !safeMediaUrl(raw)) return json({ ok: false, error: "لینک مستقیم و معتبر فایل ویدیویی آپارات لازم است." }, 400);
+      const rawParam = url.searchParams.get("url");
+      const target = rawParam && rawParam.length <= 4096 ? await mediaTarget(rawParam, env, url.origin) : null;
+      if (!target) return json({ ok: false, error: "لینک مستقیم و معتبر فایل ویدیویی لازم است." }, 400);
+      const raw = target.url;
       if (HLS_RE.test(raw)) return json({ ok: false, hls: true, error: "این کیفیت به‌صورت بخش‌بخش (HLS) است و فایل یکپارچه ندارد. کیفیت دیگری را امتحان کن." }, 415);
       try {
-        const upstream = await dlFetchRetry(raw, { method: "GET", headers: dlUpstreamHeaders("bytes=0-0"), redirect: "follow" });
+        const upstream = await dlFetchRetry(raw, { method: "GET", headers: dlUpstreamHeaders("bytes=0-0", target), redirect: "follow" });
         try { await upstream.body?.cancel(); } catch {}
-        if (!safeMediaUrl(upstream.url || raw)) return json({ ok: false, error: "سرور فایل به دامنهٔ تأییدنشده هدایت شد." }, 502);
+        if (!targetOk(target, upstream.url || raw)) return json({ ok: false, error: "سرور فایل به دامنهٔ تأییدنشده هدایت شد." }, 502);
         if (!upstream.ok && upstream.status !== 206) return json({ ok: false, error: "دریافت فایل ناموفق بود (HTTP " + upstream.status + ")." }, 502);
         const type = (upstream.headers.get("content-type") || "").toLowerCase();
         if (/mpegurl/.test(type)) return json({ ok: false, hls: true, error: "این کیفیت فایل یکپارچه ندارد. کیفیت دیگری را امتحان کن." }, 415);
@@ -871,10 +1163,12 @@ const vidpikWorker = {
     // with a real file name and an honest Content-Length so the download manager can show progress.
     if (url.pathname === "/api/download") {
       if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "فقط درخواست GET و HEAD پذیرفته می‌شود." }, 405);
-      const raw = url.searchParams.get("url");
-      if (!raw || raw.length > 4096 || !safeMediaUrl(raw)) {
-        return json({ error: "لینک مستقیم و معتبر فایل ویدیویی آپارات لازم است." }, 400);
+      const rawParam = url.searchParams.get("url");
+      const target = rawParam && rawParam.length <= 4096 ? await mediaTarget(rawParam, env, url.origin) : null;
+      if (!target) {
+        return json({ error: "لینک مستقیم و معتبر فایل ویدیویی لازم است." }, 400);
       }
+      const raw = target.url;
       if (HLS_RE.test(raw)) return json({ error: "این کیفیت فایل یکپارچه ندارد (HLS). کیفیت دیگری را امتحان کن." }, 415);
       const nativeSave = url.searchParams.get("dl") === "1";
       const fileName = dlSafeName(url.searchParams.get("name") || ("VidPik-" + (url.searchParams.get("quality") || "video")));
@@ -882,10 +1176,10 @@ const vidpikWorker = {
       try {
         const upstream = await dlFetchRetry(raw, {
           method: request.method,
-          headers: dlUpstreamHeaders(!nativeSave && request.headers.has("range") ? request.headers.get("range") : ""),
+          headers: dlUpstreamHeaders(!nativeSave && request.headers.has("range") ? request.headers.get("range") : "", target),
           redirect: "follow"
         });
-        if (!safeMediaUrl(upstream.url || raw)) {
+        if (!targetOk(target, upstream.url || raw)) {
           return json({ error: "سرور فایل به دامنهٔ تأییدنشده هدایت شد؛ دانلود متوقف شد." }, 502);
         }
         if (!upstream.ok && upstream.status !== 206) {
