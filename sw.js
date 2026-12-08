@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "vidpik-static-v4";
+const CACHE_NAME = "vidpik-static-v5";
 const STATIC_FILES = [
   "/",
   "/manifest.webmanifest",
