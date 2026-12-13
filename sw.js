@@ -33,17 +33,20 @@ self.addEventListener("fetch", event => {
   if (
     request.method !== "GET" ||
     url.origin !== self.location.origin ||
-    url.pathname.startsWith("/api/")
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/download/") ||
+    url.pathname.startsWith("/app/")
   ) {
     return;
   }
 
   event.respondWith(
     fetch(request).then(response => {
-      if (response.ok) {
+      if (response.ok && response.status === 200) {
         const copy = response.clone();
         caches.open(CACHE_NAME)
-          .then(cache => cache.put(request, copy));
+          .then(cache => cache.put(request, copy))
+          .catch(() => {});
       }
       return response;
     }).catch(() =>

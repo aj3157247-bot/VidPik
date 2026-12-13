@@ -341,7 +341,7 @@ async function recordEvent(env, type, request, extra={}) {
     const country = request.cf?.country || "نامشخص";
     const session = (request.headers.get("x-vidpik-session") || "").slice(0,80) || "anonymous";
     await db.prepare("INSERT INTO analytics_events (event_type,page,query_text,referrer,referrer_host,country,device,session_id,created_at) VALUES (?,?,?,?,?,?,?,?,?)")
-      .bind(String(type).slice(0,40), String(extra.page||url.pathname).slice(0,200), String(type.startsWith("download_") && extra.downloadId ? JSON.stringify({id:String(extra.downloadId).slice(0,80),title:String(extra.title||"").slice(0,180),quality:String(extra.quality||"").slice(0,60)}) : (extra.query||"")).slice(0,400), ref.slice(0,500), refHost.slice(0,120), String(country).slice(0,8), device, session, new Date().toISOString()).run();
+      .bind(String(type).slice(0,40), String(extra.page||url.pathname).slice(0,200), String(type.startsWith("download_") && extra.downloadId ? JSON.stringify({id:String(extra.downloadId).slice(0,80),title:String(extra.title||"").slice(0,180),quality:String(extra.quality||"").slice(0,60),provider:String(extra.provider||"").slice(0,40)}) : (extra.query||"")).slice(0,400), ref.slice(0,500), refHost.slice(0,120), String(country).slice(0,8), device, session, new Date().toISOString()).run();
   } catch (e) { /* analytics must never interrupt the public product */ }
 }
 function adminCorsHeaders(request, env) {
@@ -364,114 +364,251 @@ function withAdminCors(response, request, env) {
   return new Response(response.body, {status: response.status, statusText: response.statusText, headers});
 }
 
+/* ===================== Admin API ===================== */
+const AD_PLACEMENTS = ["start", "search_feed", "result", "downloads"];
+const FEEDBACK_STATUSES = ["new", "answered", "archived"];
+async function safeEqualText(env, a, b) {
+  const [x, y] = await Promise.all([hmac(env.VIDPIK_ADMIN_SECRET, "pw:" + a), hmac(env.VIDPIK_ADMIN_SECRET, "pw:" + b)]);
+  if (x.length !== y.length) return false;
+  let diff = 0; for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
+  return diff === 0;
+}
+const isoAgo = ms => new Date(Date.now() - ms).toISOString();
+const csvCell = v => { const t = String(v ?? "").replace(/\r?\n/g, " "); return /[",]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+function csvResponse(name, header, rows) {
+  const body = "\ufeff" + [header.join(","), ...rows.map(r => header.map(h => csvCell(r[h])).join(","))].join("\n");
+  return new Response(body, { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="${name}"` } });
+}
+async function probeSite(label, target) {
+  const t0 = Date.now(); const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 6000);
+  try {
+    const r = await fetch(target, { headers: { "user-agent": FETCH_UA, "accept": "text/html,*/*" }, signal: ctl.signal, redirect: "follow" });
+    try { await r.body?.cancel(); } catch {}
+    return { key: label, ok: r.status < 500 && r.status !== 403, detail: "HTTP " + r.status + " · " + (Date.now() - t0) + " میلی‌ثانیه" };
+  } catch { return { key: label, ok: false, detail: "پاسخی دریافت نشد" }; }
+  finally { clearTimeout(timer); }
+}
+function tokenInfo(request) {
+  try { const token = (request.headers.get("authorization") || "").slice(7); return JSON.parse(new TextDecoder().decode(fromB64url(token.split(".")[0]))); } catch { return {}; }
+}
 async function adminApi(request, env, url) {
   const db = getDb(env);
-  if (url.pathname === "/api/admin/login" && request.method === "POST") {
-    if (!env.VIDPIK_ADMIN_PASSWORD || !env.VIDPIK_ADMIN_SECRET) return json({error:"تنظیمات رمز و کلید مدیر در Cloudflare کامل نشده است."},503);
-    let body={}; try { body=await request.json(); } catch {}
-    if (String(body.password||"").length > 200 || body.password !== env.VIDPIK_ADMIN_PASSWORD) {
-      await recordEvent(env,"admin_login_failed",request);
-      return json({error:"رمز عبور نادرست است."},401);
+  const path = url.pathname, method = request.method;
+  if (path === "/api/admin/login" && method === "POST") {
+    if (!env.VIDPIK_ADMIN_PASSWORD || !env.VIDPIK_ADMIN_SECRET) return json({ error: "تنظیمات رمز و کلید مدیر در Cloudflare کامل نشده است." }, 503);
+    let body = {}; try { body = await request.json(); } catch {}
+    const ip = request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for") || "";
+    const ipKey = b64url((await hmac(env.VIDPIK_ADMIN_SECRET, "ip:" + ip)).slice(0, 9));
+    if (db) {
+      try {
+        const row = await db.prepare("SELECT COUNT(*) n FROM analytics_events WHERE event_type='admin_login_failed' AND query_text=? AND created_at>=?").bind(ipKey, isoAgo(15 * 60000)).first();
+        if ((row?.n || 0) >= 8) return json({ error: "تلاش‌های ناموفق زیاد بود؛ ۱۵ دقیقه بعد دوباره امتحان کن." }, 429);
+      } catch {}
     }
-    await recordEvent(env,"admin_login",request);
-    return json({token:await issueAdminToken(env),expiresIn:43200});
-  }
-  if (!(await validAdmin(request,env))) return json({error:"نشست مدیر معتبر نیست؛ دوباره وارد شو."},401);
-  if (!db) return json({error:"پایگاه داده D1 وصل نیست. طبق فایل ADMIN-SETUP-FA.txt دیتابیس را بساز و binding با نام DB اضافه کن."},503);
-  if (url.pathname === "/api/admin/feedback" && request.method === "GET") {
-    const rows = await db.prepare("SELECT id,session_id,type,name,contact,message,reply,status,created_at,replied_at FROM feedback_messages ORDER BY id DESC LIMIT 300").all();
-    return json({items:rows.results||[]});
-  }
-  if (url.pathname === "/api/admin/feedback/reply" && request.method === "POST") {
-    let body={}; try { body=await request.json(); } catch { return json({error:"داده‌های پاسخ معتبر نیست."},400); }
-    const id=Number(body.id), reply=String(body.reply||"").trim();
-    if (!Number.isSafeInteger(id) || id<1 || reply.length<1 || reply.length>2000) return json({error:"شناسه پیام یا متن پاسخ معتبر نیست."},400);
-    const result=await db.prepare("UPDATE feedback_messages SET reply=?,status='answered',replied_at=? WHERE id=?").bind(reply,new Date().toISOString(),id).run();
-    if (!result.meta?.changes) return json({error:"پیام پیدا نشد."},404);
-    return json({ok:true});
-  }
-  if (url.pathname === "/api/admin/upload-image" && request.method === "POST") {
-    const bucket=env.VIDPIK_MEDIA;
-    if(!bucket) return json({error:"فضای ذخیره‌سازی R2 وصل نیست؛ binding با نام VIDPIK_MEDIA لازم است."},503);
-    let form; try{form=await request.formData()}catch{return json({error:"فرم آپلود معتبر نیست."},400)}
-    const file=form.get("file");
-    if(!file || typeof file.arrayBuffer!=="function") return json({error:"تصویری انتخاب نشده است."},400);
-    const types={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"};
-    if(!types[file.type] || file.size>5*1024*1024) return json({error:"فقط تصویر JPG، PNG، WebP یا GIF تا ۵ مگابایت مجاز است."},400);
-    const key=`ads/${Date.now()}-${crypto.randomUUID()}.${types[file.type]}`;
-    await bucket.put(key,await file.arrayBuffer(),{httpMetadata:{contentType:file.type,cacheControl:"public, max-age=31536000, immutable"}});
-    const base=String(env.VIDPIK_MEDIA_PUBLIC_URL||"").replace(/\/$/,"");
-    if(!base) return json({error:"متغیر VIDPIK_MEDIA_PUBLIC_URL برای دامنه عمومی R2 تنظیم نشده است."},503);
-    return json({ok:true,url:base+"/"+key});
-  }
-  if (url.pathname === "/api/admin/stats" && request.method === "GET") {
-    const range = Math.max(1,Math.min(90,Number(url.searchParams.get("range")||7)));
-    const since = new Date(Date.now()-range*86400000).toISOString();
-    const one = async (sql,...args) => (await db.prepare(sql).bind(...args).first()) || {};
-    const count = async type => (await one("SELECT COUNT(*) n FROM analytics_events WHERE event_type=? AND created_at>=?",type,since)).n||0;
-    const total = await one("SELECT COUNT(*) total, COUNT(DISTINCT session_id) visitors FROM analytics_events WHERE created_at >= ?",since);
-    const daily = await db.prepare("SELECT substr(created_at,1,10) day, SUM(event_type='page_view') views, SUM(event_type='search') searches, SUM(event_type='resolve') resolves, SUM(event_type='download_started') downloadStarted, SUM(event_type='download_complete') downloadCompleted, SUM(event_type='download_paused') downloadPaused, SUM(event_type='download_cancelled') downloadCancelled, SUM(event_type='download_failed') downloadFailed FROM analytics_events WHERE created_at>=? GROUP BY day ORDER BY day").bind(since).all();
-    const topPages = await db.prepare("SELECT page,COUNT(*) views FROM analytics_events WHERE event_type='page_view' AND created_at>=? GROUP BY page ORDER BY views DESC LIMIT 8").bind(since).all();
-    const sources = await db.prepare("SELECT referrer_host source,COUNT(*) visits FROM analytics_events WHERE created_at>=? GROUP BY source ORDER BY visits DESC LIMIT 8").bind(since).all();
-    const countries = await db.prepare("SELECT country,COUNT(*) visits FROM analytics_events WHERE created_at>=? GROUP BY country ORDER BY visits DESC LIMIT 8").bind(since).all();
-    const devices = await db.prepare("SELECT device,COUNT(*) visits FROM analytics_events WHERE created_at>=? GROUP BY device ORDER BY visits DESC").bind(since).all();
-    const topSearches = await db.prepare("SELECT query_text query,COUNT(*) searches,MAX(created_at) lastSeen FROM analytics_events WHERE event_type='search' AND created_at>=? AND TRIM(query_text)<>'' GROUP BY query_text ORDER BY searches DESC,lastSeen DESC LIMIT 30").bind(since).all();
-    const latestSearches = await db.prepare("SELECT query_text query,country,device,created_at FROM analytics_events WHERE event_type='search' AND created_at>=? ORDER BY id DESC LIMIT 50").bind(since).all();
-    const latestDownloads = await db.prepare("SELECT event_type,query_text,session_id,created_at FROM analytics_events WHERE event_type LIKE 'download_%' AND created_at>=? ORDER BY id DESC LIMIT 2000").bind(since).all();
-    const activeById = new Map();
-    for (const row of latestDownloads.results||[]) {
-      let meta={}; try{meta=JSON.parse(row.query_text||"{}")}catch{}
-      const id=meta.id ? row.session_id+":"+meta.id : row.session_id+":"+row.query_text;
-      if(!activeById.has(id)) activeById.set(id,{...row,meta});
+    const given = String(body.password || "");
+    if (given.length > 200 || !(await safeEqualText(env, given, String(env.VIDPIK_ADMIN_PASSWORD)))) {
+      await recordEvent(env, "admin_login_failed", request, { query: ipKey });
+      return json({ error: "رمز عبور نادرست است." }, 401);
     }
-    const states=[...activeById.values()];
-    const activeCutoff=Date.now()-6*60*60*1000;
-    const downloadActive=states.filter(x=>["download_started","download_resumed"].includes(x.event_type) && Date.parse(x.created_at)>=activeCutoff).length;
-    const downloadPaused=states.filter(x=>x.event_type==="download_paused").length;
-    const downloadCompleted=await count("download_complete");
-    const downloadCancelled=await count("download_cancelled");
-    const downloadFailed=await count("download_failed");
-    const recent = await db.prepare("SELECT event_type,page,query_text,referrer_host,country,device,created_at FROM analytics_events ORDER BY id DESC LIMIT 30").all();
-    const adRows = await db.prepare("SELECT query_text ad_id,page placement,SUM(event_type='ad_impression') impressions,SUM(event_type='ad_click') clicks,COUNT(DISTINCT CASE WHEN event_type='ad_impression' THEN session_id END) unique_viewers,MAX(created_at) last_seen FROM analytics_events WHERE event_type IN ('ad_impression','ad_click') AND created_at>=? AND TRIM(query_text)<>'' GROUP BY query_text,page ORDER BY impressions DESC,clicks DESC").bind(since).all();
-    const adStats = (adRows.results||[]).map(x=>({...x,ctr:Number(x.impressions)>0?Math.round(Number(x.clicks)/Number(x.impressions)*10000)/100:0}));
-    return json({range,adStats,total:total.total||0,visitors:total.visitors||0,views:await count("page_view"),searches:await count("search"),resolves:await count("resolve"),downloads:(await one("SELECT COUNT(*) n FROM analytics_events WHERE event_type IN ('download_started','download') AND created_at>=?",since)).n||0,downloadCompleted,downloadPaused,downloadActive,downloadCancelled,downloadFailed,downloadIncomplete:downloadCancelled+downloadFailed,daily:daily.results||[],topPages:topPages.results||[],sources:sources.results||[],countries:countries.results||[],devices:devices.results||[],topSearches:topSearches.results||[],latestSearches:latestSearches.results||[],recent:recent.results||[]});
+    await recordEvent(env, "admin_login", request, { query: ipKey });
+    return json({ token: await issueAdminToken(env), expiresIn: 43200 });
   }
-  if (url.pathname === "/api/admin/ads" && request.method === "GET") {
-    const rows = await db.prepare("SELECT setting_key,setting_value FROM site_settings WHERE setting_key LIKE 'ad_%'").all();
-    const out={}; for (const r of rows.results||[]) { try { out[r.setting_key.slice(3)]=JSON.parse(r.setting_value); } catch {} }
-    return json(out);
+  if (!(await validAdmin(request, env))) return json({ error: "نشست مدیر معتبر نیست؛ دوباره وارد شو." }, 401);
+  if (path === "/api/admin/me" && method === "GET") { const info = tokenInfo(request); return json({ ok: true, expiresAt: info.exp || 0 }); }
+
+  if (path === "/api/admin/upload-image" && method === "POST") {
+    const bucket = env.VIDPIK_MEDIA;
+    if (!bucket) return json({ error: "فضای ذخیره‌سازی R2 وصل نیست؛ binding با نام VIDPIK_MEDIA لازم است." }, 503);
+    let form; try { form = await request.formData(); } catch { return json({ error: "فرم آپلود معتبر نیست." }, 400); }
+    const file = form.get("file");
+    if (!file || typeof file.arrayBuffer !== "function") return json({ error: "تصویری انتخاب نشده است." }, 400);
+    const types = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" };
+    if (!types[file.type] || file.size > 5 * 1024 * 1024) return json({ error: "فقط تصویر JPG، PNG، WebP یا GIF تا ۵ مگابایت مجاز است." }, 400);
+    const key = `ads/${Date.now()}-${crypto.randomUUID()}.${types[file.type]}`;
+    await bucket.put(key, await file.arrayBuffer(), { httpMetadata: { contentType: file.type, cacheControl: "public, max-age=31536000, immutable" } });
+    const base = String(env.VIDPIK_MEDIA_PUBLIC_URL || "").replace(/\/$/, "");
+    if (!base) return json({ error: "متغیر VIDPIK_MEDIA_PUBLIC_URL برای دامنه عمومی R2 تنظیم نشده است." }, 503);
+    return json({ ok: true, url: base + "/" + key });
   }
-  if (url.pathname === "/api/admin/ads" && request.method === "PUT") {
-    let body={}; try { body=await request.json(); } catch { return json({error:"داده‌های ارسالی معتبر نیست."},400); }
-    const allowed=["home"];
-    const stmts=[];
-    for (const key of allowed) {
-      const item=body[key]||{};
-      const link=String(item.url||"").trim();
-      const image=String(item.image||"").trim();
-      const validWebUrl=value=>{ if(!value)return true; try { const u=new URL(value); return u.protocol==="https:"||u.protocol==="http:"; } catch { return false; } };
-      if (!validWebUrl(link) || !validWebUrl(image)) return json({error:"آدرس لینک و تصویر باید با http:// یا https:// شروع شود."},400);
-      const value=JSON.stringify({title:String(item.title||"").slice(0,120),text:String(item.text||"").slice(0,1000),url:link,image,button:String(item.button||"مشاهده تبلیغ").slice(0,40),start:String(item.start||"").slice(0,10),end:String(item.end||"").slice(0,10),enabled:!!item.enabled});
-      stmts.push(db.prepare("INSERT INTO site_settings(setting_key,setting_value,updated_at) VALUES(?,?,?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=excluded.updated_at").bind("ad_"+key,value,new Date().toISOString()));
+  if (!db) return json({ error: "پایگاه داده D1 وصل نیست. دیتابیس را بساز و binding با نام DB اضافه کن." }, 503);
+
+  /* ---- statistics ---- */
+  if (path === "/api/admin/stats" && method === "GET") {
+    const range = Math.max(1, Math.min(90, Number(url.searchParams.get("range") || 7)));
+    const since = isoAgo(range * 86400000), prevSince = isoAgo(2 * range * 86400000);
+    const P = (sql, ...a) => db.prepare(sql).bind(...a);
+    const totalsSql = "SELECT COUNT(*) total, COUNT(DISTINCT CASE WHEN event_type NOT LIKE 'admin_%' THEN session_id END) visitors, SUM(event_type='page_view') views, SUM(event_type='search') searches, SUM(event_type='resolve') resolves, SUM(event_type IN ('download_started','download')) downloads, SUM(event_type='download_complete') downloadCompleted, SUM(event_type='download_failed') downloadFailed, SUM(event_type='download_cancelled') downloadCancelled, SUM(event_type='download_paused') downloadPaused, SUM(event_type='apk_download') apkDownloads, SUM(event_type='ad_impression') adImpressions, SUM(event_type='ad_click') adClicks FROM analytics_events WHERE created_at>=?";
+    const res = await db.batch([
+      P(totalsSql, since),
+      P(totalsSql + " AND created_at<?", prevSince, since),
+      P("SELECT substr(created_at,1,10) day, COUNT(DISTINCT session_id) visitors, SUM(event_type='page_view') views, SUM(event_type='search') searches, SUM(event_type='resolve') resolves, SUM(event_type IN ('download_started','download')) downloadStarted, SUM(event_type='download_complete') downloadCompleted, SUM(event_type='download_failed') downloadFailed, SUM(event_type='apk_download') apk FROM analytics_events WHERE created_at>=? AND event_type NOT LIKE 'admin_%' GROUP BY day ORDER BY day", since),
+      P("SELECT page,COUNT(*) views FROM analytics_events WHERE event_type='page_view' AND created_at>=? GROUP BY page ORDER BY views DESC LIMIT 8", since),
+      P("SELECT referrer_host source,COUNT(*) visits FROM analytics_events WHERE created_at>=? AND event_type='page_view' GROUP BY source ORDER BY visits DESC LIMIT 8", since),
+      P("SELECT country,COUNT(*) visits FROM analytics_events WHERE created_at>=? AND event_type='page_view' GROUP BY country ORDER BY visits DESC LIMIT 8", since),
+      P("SELECT device,COUNT(*) visits FROM analytics_events WHERE created_at>=? AND event_type='page_view' GROUP BY device ORDER BY visits DESC", since),
+      P("SELECT query_text query,COUNT(*) searches,MAX(created_at) lastSeen FROM analytics_events WHERE event_type='search' AND created_at>=? AND TRIM(query_text)<>'' GROUP BY query_text ORDER BY searches DESC,lastSeen DESC LIMIT 20", since),
+      P("SELECT query_text query,country,device,created_at FROM analytics_events WHERE event_type='search' AND created_at>=? ORDER BY id DESC LIMIT 30", since),
+      P("SELECT query_text provider,COUNT(*) n FROM analytics_events WHERE event_type='resolve' AND created_at>=? AND TRIM(query_text)<>'' GROUP BY query_text ORDER BY n DESC", since),
+      P("SELECT event_type,query_text,session_id,created_at FROM analytics_events WHERE event_type LIKE 'download_%' AND created_at>=? ORDER BY id DESC LIMIT 3000", since),
+      P("SELECT strftime('%H', created_at, '+210 minutes') hour, COUNT(*) n FROM analytics_events WHERE event_type='page_view' AND created_at>=? GROUP BY hour ORDER BY hour", since),
+      P("SELECT event_type,page,query_text,referrer_host,country,device,created_at FROM analytics_events WHERE event_type NOT LIKE 'admin_%' ORDER BY id DESC LIMIT 25"),
+      P("SELECT query_text ad_id,page placement,SUM(event_type='ad_impression') impressions,SUM(event_type='ad_click') clicks,COUNT(DISTINCT CASE WHEN event_type='ad_impression' THEN session_id END) unique_viewers,MAX(created_at) last_seen FROM analytics_events WHERE event_type IN ('ad_impression','ad_click') AND created_at>=? AND TRIM(query_text)<>'' GROUP BY query_text,page ORDER BY impressions DESC,clicks DESC", since)
+    ]);
+    const R = i => res[i]?.results || [];
+    const num = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, Number(v) || 0]));
+    const totals = num(R(0)[0]), prev = num(R(1)[0]);
+    const states = new Map(); const dlStarts = [];
+    for (const row of R(10)) {
+      let meta = {}; try { meta = JSON.parse(row.query_text || "{}"); } catch {}
+      const id = meta.id ? row.session_id + ":" + meta.id : row.session_id + ":" + row.query_text;
+      if (!states.has(id)) states.set(id, { ...row, meta });
+      if (row.event_type === "download_started" || row.event_type === "download") dlStarts.push(meta && typeof meta === "object" ? meta : {});
     }
-    await db.batch(stmts);
-    return json({ok:true});
+    const activeCutoff = Date.now() - 6 * 3600 * 1000;
+    const downloadActive = [...states.values()].filter(x => ["download_started", "download_resumed"].includes(x.event_type) && Date.parse(x.created_at) >= activeCutoff).length;
+    const tally = (list, keyFn, limit) => { const m = new Map(); for (const x of list) { const k = keyFn(x); if (!k) continue; m.set(k, (m.get(k) || 0) + 1); } return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([name, n]) => ({ name, n })); };
+    const topDownloads = tally(dlStarts, x => x.title ? (x.title + (x.provider ? " ‹" + x.provider + "›" : "")) : "", 10);
+    const qualities = tally(dlStarts, x => x.quality || "", 8);
+    const downloadProviders = tally(dlStarts, x => x.provider || "", 6);
+    const adStats = R(13).map(x => ({ ...x, impressions: Number(x.impressions) || 0, clicks: Number(x.clicks) || 0, ctr: Number(x.impressions) > 0 ? Math.round(Number(x.clicks) / Number(x.impressions) * 10000) / 100 : 0 }));
+    return json({
+      range, ...totals, downloads: totals.downloads || 0, prev, downloadActive, downloadIncomplete: (totals.downloadCancelled || 0) + (totals.downloadFailed || 0),
+      daily: R(2), topPages: R(3), sources: R(4), countries: R(5), devices: R(6), topSearches: R(7), latestSearches: R(8), providers: R(9),
+      hours: R(11), recent: R(12), adStats, topDownloads, qualities, downloadProviders
+    });
   }
-  if (url.pathname === "/api/admin/searches" && request.method === "GET") {
-    const limit = 100;
+
+  /* ---- searches / events ---- */
+  if (path === "/api/admin/searches" && method === "GET") {
+    const limit = 50;
     const offset = Math.max(0, Math.min(10000000, Number.parseInt(url.searchParams.get("offset") || "0", 10) || 0));
     const term = String(url.searchParams.get("q") || "").trim().slice(0, 180);
-    const where = "event_type='search' AND TRIM(query_text)<>''" + (term ? " AND query_text LIKE ?" : "");
+    const where = "event_type='search' AND TRIM(query_text)<>''" + (term ? " AND query_text LIKE ? ESCAPE '\\'" : "");
     const args = term ? ["%" + term.replace(/[\\%_]/g, "\\$&") + "%"] : [];
     const totalRow = await db.prepare("SELECT COUNT(*) total FROM analytics_events WHERE " + where).bind(...args).first();
     const rows = await db.prepare("SELECT id,query_text query,country,device,created_at,referrer_host FROM analytics_events WHERE " + where + " ORDER BY id DESC LIMIT ? OFFSET ?").bind(...args, limit, offset).all();
-    return json({searches:rows.results||[],total:totalRow?.total||0,offset,limit,hasMore:offset+limit<(totalRow?.total||0)});
+    return json({ searches: rows.results || [], total: totalRow?.total || 0, offset, limit, hasMore: offset + limit < (totalRow?.total || 0) });
   }
-  if (url.pathname === "/api/admin/events" && request.method === "GET") {
-    const rows=await db.prepare("SELECT event_type,page,query_text,referrer_host,country,device,created_at FROM analytics_events ORDER BY id DESC LIMIT 100").all();
-    return json({events:rows.results||[]});
+  if (path === "/api/admin/events" && method === "GET") {
+    const limit = 50;
+    const offset = Math.max(0, Math.min(10000000, Number.parseInt(url.searchParams.get("offset") || "0", 10) || 0));
+    const type = String(url.searchParams.get("type") || "").replace(/[^a-z_]/g, "").slice(0, 40);
+    const term = String(url.searchParams.get("q") || "").trim().slice(0, 120);
+    const conds = []; const args = [];
+    if (type) { conds.push("event_type=?"); args.push(type); }
+    if (term) { conds.push("(query_text LIKE ? ESCAPE '\\' OR page LIKE ? ESCAPE '\\')"); const like = "%" + term.replace(/[\\%_]/g, "\\$&") + "%"; args.push(like, like); }
+    const where = conds.length ? "WHERE " + conds.join(" AND ") : "";
+    const totalRow = await db.prepare("SELECT COUNT(*) total FROM analytics_events " + where).bind(...args).first();
+    const rows = await db.prepare("SELECT id,event_type,page,query_text,referrer_host,country,device,created_at FROM analytics_events " + where + " ORDER BY id DESC LIMIT ? OFFSET ?").bind(...args, limit, offset).all();
+    const types = await db.prepare("SELECT event_type,COUNT(*) n FROM analytics_events GROUP BY event_type ORDER BY n DESC").all();
+    return json({ events: rows.results || [], total: totalRow?.total || 0, offset, limit, hasMore: offset + limit < (totalRow?.total || 0), types: types.results || [] });
   }
-  return json({error:"مسیر مدیریت پیدا نشد."},404);
+
+  /* ---- feedback inbox ---- */
+  if (path === "/api/admin/feedback" && method === "GET") {
+    const status = FEEDBACK_STATUSES.includes(url.searchParams.get("status")) ? url.searchParams.get("status") : "";
+    const term = String(url.searchParams.get("q") || "").trim().slice(0, 120);
+    const limit = Math.max(1, Math.min(100, Number.parseInt(url.searchParams.get("limit") || "50", 10) || 50));
+    const offset = Math.max(0, Math.min(100000, Number.parseInt(url.searchParams.get("offset") || "0", 10) || 0));
+    const conds = []; const args = [];
+    if (status) { conds.push("status=?"); args.push(status); }
+    if (term) { conds.push("(message LIKE ? ESCAPE '\\' OR name LIKE ? ESCAPE '\\' OR contact LIKE ? ESCAPE '\\')"); const like = "%" + term.replace(/[\\%_]/g, "\\$&") + "%"; args.push(like, like, like); }
+    const where = conds.length ? "WHERE " + conds.join(" AND ") : "";
+    const rows = await db.prepare("SELECT id,session_id,type,name,contact,message,reply,status,created_at,replied_at FROM feedback_messages " + where + " ORDER BY id DESC LIMIT ? OFFSET ?").bind(...args, limit, offset).all();
+    const total = await db.prepare("SELECT COUNT(*) n FROM feedback_messages " + where).bind(...args).first();
+    const counts = await db.prepare("SELECT status,COUNT(*) n FROM feedback_messages GROUP BY status").all();
+    const c = { new: 0, answered: 0, archived: 0 }; for (const r of counts.results || []) if (r.status in c) c[r.status] = Number(r.n) || 0;
+    return json({ items: rows.results || [], total: total?.n || 0, offset, limit, hasMore: offset + limit < (total?.n || 0), counts: { ...c, all: c.new + c.answered + c.archived } });
+  }
+  if (path === "/api/admin/feedback/reply" && method === "POST") {
+    let body = {}; try { body = await request.json(); } catch { return json({ error: "داده‌های پاسخ معتبر نیست." }, 400); }
+    const id = Number(body.id), reply = String(body.reply || "").trim();
+    if (!Number.isSafeInteger(id) || id < 1 || reply.length < 1 || reply.length > 2000) return json({ error: "شناسه پیام یا متن پاسخ معتبر نیست." }, 400);
+    const result = await db.prepare("UPDATE feedback_messages SET reply=?,status='answered',replied_at=? WHERE id=?").bind(reply, new Date().toISOString(), id).run();
+    if (!result.meta?.changes) return json({ error: "پیام پیدا نشد." }, 404);
+    return json({ ok: true });
+  }
+  if (path === "/api/admin/feedback/status" && method === "POST") {
+    let body = {}; try { body = await request.json(); } catch { return json({ error: "داده‌های ارسالی معتبر نیست." }, 400); }
+    const id = Number(body.id), status = String(body.status || "");
+    if (!Number.isSafeInteger(id) || id < 1 || !FEEDBACK_STATUSES.includes(status)) return json({ error: "شناسه یا وضعیت معتبر نیست." }, 400);
+    const result = await db.prepare("UPDATE feedback_messages SET status=? WHERE id=?").bind(status, id).run();
+    if (!result.meta?.changes) return json({ error: "پیام پیدا نشد." }, 404);
+    return json({ ok: true });
+  }
+  if (path === "/api/admin/feedback/delete" && method === "POST") {
+    let body = {}; try { body = await request.json(); } catch { return json({ error: "داده‌های ارسالی معتبر نیست." }, 400); }
+    const id = Number(body.id);
+    if (!Number.isSafeInteger(id) || id < 1) return json({ error: "شناسه پیام معتبر نیست." }, 400);
+    const result = await db.prepare("DELETE FROM feedback_messages WHERE id=?").bind(id).run();
+    if (!result.meta?.changes) return json({ error: "پیام پیدا نشد." }, 404);
+    return json({ ok: true });
+  }
+
+  /* ---- ads ---- */
+  if (path === "/api/admin/ads" && method === "GET") {
+    const rows = await db.prepare("SELECT setting_key,setting_value FROM site_settings WHERE setting_key LIKE 'ad_%'").all();
+    const out = {}; for (const r of rows.results || []) { try { out[r.setting_key.slice(3)] = JSON.parse(r.setting_value); } catch {} }
+    return json(out);
+  }
+  if (path === "/api/admin/ads" && method === "PUT") {
+    let body = {}; try { body = await request.json(); } catch { return json({ error: "داده‌های ارسالی معتبر نیست." }, 400); }
+    const item = body.home || {};
+    const validWebUrl = value => { if (!value) return true; try { const u = new URL(value); return u.protocol === "https:" || u.protocol === "http:"; } catch { return false; } };
+    const link = String(item.url || "").trim(), image = String(item.image || "").trim();
+    if (!validWebUrl(link) || !validWebUrl(image)) return json({ error: "آدرس لینک و تصویر باید با http:// یا https:// شروع شود." }, 400);
+    const day = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : "";
+    const placements = Array.isArray(item.placements) ? item.placements.filter(p => AD_PLACEMENTS.includes(p)) : AD_PLACEMENTS;
+    const value = JSON.stringify({ title: String(item.title || "").slice(0, 120), text: String(item.text || "").slice(0, 1000), url: link, image, button: String(item.button || "مشاهده تبلیغ").slice(0, 40), start: day(item.start), end: day(item.end), enabled: !!item.enabled, placements });
+    await db.prepare("INSERT INTO site_settings(setting_key,setting_value,updated_at) VALUES(?,?,?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=excluded.updated_at").bind("ad_home", value, new Date().toISOString()).run();
+    return json({ ok: true });
+  }
+
+  /* ---- export / maintenance / system ---- */
+  if (path === "/api/admin/export" && method === "GET") {
+    const kind = String(url.searchParams.get("kind") || "");
+    const since = isoAgo(Math.max(1, Math.min(365, Number(url.searchParams.get("range") || 30))) * 86400000);
+    const stamp = new Date().toISOString().slice(0, 10);
+    if (kind === "searches") { const r = await db.prepare("SELECT created_at,query_text query,country,device,referrer_host FROM analytics_events WHERE event_type='search' AND created_at>=? ORDER BY id DESC LIMIT 20000").bind(since).all(); return csvResponse(`vidpik-searches-${stamp}.csv`, ["created_at", "query", "country", "device", "referrer_host"], r.results || []); }
+    if (kind === "events") { const r = await db.prepare("SELECT created_at,event_type,page,query_text,country,device,referrer_host FROM analytics_events WHERE created_at>=? AND event_type NOT LIKE 'admin_%' ORDER BY id DESC LIMIT 20000").bind(since).all(); return csvResponse(`vidpik-events-${stamp}.csv`, ["created_at", "event_type", "page", "query_text", "country", "device", "referrer_host"], r.results || []); }
+    if (kind === "feedback") { const r = await db.prepare("SELECT created_at,type,name,contact,message,reply,status,replied_at FROM feedback_messages ORDER BY id DESC LIMIT 20000").all(); return csvResponse(`vidpik-feedback-${stamp}.csv`, ["created_at", "type", "name", "contact", "message", "reply", "status", "replied_at"], r.results || []); }
+    return json({ error: "نوع خروجی معتبر نیست." }, 400);
+  }
+  if (path === "/api/admin/purge" && method === "POST") {
+    let body = {}; try { body = await request.json(); } catch {}
+    const days = Number(body.days);
+    if (!Number.isFinite(days) || days < 7 || days > 3650) return json({ error: "بازهٔ نگه‌داری باید حداقل ۷ روز باشد." }, 400);
+    const result = await db.prepare("DELETE FROM analytics_events WHERE created_at<?").bind(isoAgo(days * 86400000)).run();
+    return json({ ok: true, deleted: result.meta?.changes || 0 });
+  }
+  if (path === "/api/admin/system" && method === "GET") {
+    const checks = [];
+    const add = (key, ok, detail, level) => checks.push({ key, ok, detail, level: level || (ok ? "ok" : "bad") });
+    let counts = {};
+    try {
+      const t = await db.prepare("SELECT COUNT(*) n, MIN(created_at) oldest, MAX(created_at) newest FROM analytics_events").first();
+      const f = await db.prepare("SELECT COUNT(*) n FROM feedback_messages").first();
+      const tables = await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('analytics_events','site_settings','feedback_messages')").all();
+      counts = { events: t?.n || 0, oldest: t?.oldest || "", newest: t?.newest || "", feedback: f?.n || 0, tables: (tables.results || []).length };
+      add("db", true, "متصل است · " + counts.events + " رویداد ثبت شده");
+      add("schema", counts.tables === 3, counts.tables === 3 ? "هر سه جدول موجود است" : "فقط " + counts.tables + " از ۳ جدول موجود است؛ schema.sql را اجرا کن");
+    } catch (e) { add("db", false, "خواندن دیتابیس ناموفق بود"); }
+    add("password", Boolean(env.VIDPIK_ADMIN_PASSWORD), env.VIDPIK_ADMIN_PASSWORD ? "تنظیم شده است" : "VIDPIK_ADMIN_PASSWORD تنظیم نشده");
+    const secretLen = String(env.VIDPIK_ADMIN_SECRET || "").length;
+    add("secret", secretLen >= 32, secretLen >= 32 ? "قوی است (" + secretLen + " نویسه)" : (secretLen ? "کوتاه است؛ حداقل ۳۲ نویسه توصیه می‌شود" : "VIDPIK_ADMIN_SECRET تنظیم نشده"), secretLen >= 32 ? "ok" : (secretLen ? "warn" : "bad"));
+    add("r2", Boolean(env.VIDPIK_MEDIA && env.VIDPIK_MEDIA_PUBLIC_URL), env.VIDPIK_MEDIA ? (env.VIDPIK_MEDIA_PUBLIC_URL ? "آپلود تصویر تبلیغ آماده است" : "VIDPIK_MEDIA_PUBLIC_URL تنظیم نشده") : "برای آپلود تصویر، باکت R2 با نام VIDPIK_MEDIA لازم است (اختیاری)", env.VIDPIK_MEDIA && env.VIDPIK_MEDIA_PUBLIC_URL ? "ok" : "warn");
+    const searchApi = env.SERPAPI_KEY ? "SerpAPI" : (env.GOOGLE_API_KEY && env.GOOGLE_CSE_ID) ? "Google CSE" : "";
+    add("search_api", Boolean(searchApi), searchApi ? searchApi + " فعال است" : "کلید جست‌وجوی گوگل نیست؛ جست‌وجوی نماشا از خود سایت انجام می‌شود (اختیاری)", searchApi ? "ok" : "warn");
+    const apk = await apkInfo(env, url.origin);
+    add("apk", apk.available, apk.available ? "فایل app/VidPik.apk موجود است (" + Math.round(apk.size / 1024) + " کیلوبایت)" : "فایل app/VidPik.apk روی سایت پیدا نشد", apk.available ? "ok" : "warn");
+    const extra = extraProviders(env);
+    if (extra.length) add("extra_sites", true, "سایت‌های اضافه: " + extra.map(p => p.name).join("، "));
+    const [aparat, namasha] = await Promise.all([probeSite("aparat", "https://www.aparat.com/"), probeSite("namasha", "https://www.namasha.com/")]);
+    add("aparat", aparat.ok, "آپارات · " + aparat.detail, aparat.ok ? "ok" : "warn");
+    add("namasha", namasha.ok, "نماشا · " + namasha.detail, namasha.ok ? "ok" : "warn");
+    return json({ checks, counts, runtime: { colo: request.cf?.colo || "", country: request.cf?.country || "", now: new Date().toISOString() } });
+  }
+  return json({ error: "مسیر مدیریت پیدا نشد." }, 404);
 }
 
 /* ===================== Multi-source providers (Aparat, Namasha, extra sites) ===================== */
@@ -832,6 +969,30 @@ const VP_MANIFEST = {
     { name: "دانلودها", short_name: "دانلودها", url: "/?tab=downloads", icons: [{ src: "/icons/vidpik-v3-192.png", sizes: "192x192", type: "image/png" }] }
   ]
 };
+/* ===================== App download (APK) ===================== */
+const APK_ASSET = "/app/VidPik.apk";
+let apkInfoCache = null;
+async function apkAsset(env, origin) {
+  if (!env?.ASSETS) return null;
+  try {
+    const r = await env.ASSETS.fetch(new Request(origin + APK_ASSET));
+    if (!r.ok || /text\/html/i.test(r.headers.get("content-type") || "")) return null;   // Pages answers unknown paths with index.html
+    return r;
+  } catch { return null; }
+}
+async function apkInfo(env, origin) {
+  if (apkInfoCache && Date.now() - apkInfoCache.at < (apkInfoCache.value.available ? 600000 : 20000)) return apkInfoCache.value;
+  let value = { available: false };
+  const r = await apkAsset(env, origin);
+  if (r) {
+    const buf = await r.arrayBuffer();
+    const digest = await crypto.subtle.digest("SHA-256", buf);
+    value = { available: true, size: buf.byteLength, sha256: [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("") };
+  }
+  apkInfoCache = { at: Date.now(), value };
+  return value;
+}
+
 const vpIconCache = new Map();
 function brandAsset(pathname) {
   const key = VP_ICON_ROUTES[pathname];
@@ -848,6 +1009,23 @@ const vidpikWorker = {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "GET" || request.method === "HEAD") { const brand = brandAsset(url.pathname); if (brand) return request.method === "HEAD" ? new Response(null, brand) : brand; }
+    if ((url.pathname === "/admin" || url.pathname === "/admin.html") && request.method === "GET") return Response.redirect(url.origin + "/admin/", 301);
+    if ((url.pathname === "/admin/" || url.pathname === "/admin/index.html") && (request.method === "GET" || request.method === "HEAD") && env.ASSETS) {
+      const page = await env.ASSETS.fetch(new Request(url.origin + "/admin/"));
+      const h = new Headers(page.headers);
+      h.set("x-robots-tag", "noindex, nofollow"); h.set("cache-control", "no-store"); h.set("x-frame-options", "DENY"); h.set("referrer-policy", "no-referrer"); h.set("x-content-type-options", "nosniff");
+      h.set("content-security-policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+      return new Response(request.method === "HEAD" ? null : page.body, { status: page.status, headers: h });
+    }
+    if (url.pathname === "/api/app-info" && request.method === "GET") { return json({ ...(await apkInfo(env, url.origin)), file: "/download/VidPik.apk" }); }
+    if (url.pathname === "/download/VidPik.apk" && (request.method === "GET" || request.method === "HEAD")) {
+      const asset = await apkAsset(env, url.origin);
+      if (!asset) return new Response("فایل نصبی هنوز روی سایت قرار داده نشده است.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+      if (request.method === "GET") await recordEvent(env, "apk_download", request, { page: "/download/VidPik.apk" });
+      const headers = { "content-type": "application/vnd.android.package-archive", "content-disposition": 'attachment; filename="VidPik.apk"', "cache-control": "public, max-age=600", "x-content-type-options": "nosniff" };
+      const len = asset.headers.get("content-length"); if (len) headers["content-length"] = len;
+      return new Response(request.method === "HEAD" ? null : asset.body, { status: 200, headers });
+    }
     // Search-engine endpoints. Only stable, public pages belong in the sitemap.
     if (url.pathname === "/sitemap.xml") {
       if (request.method !== "GET" && request.method !== "HEAD") {
@@ -908,7 +1086,7 @@ const vidpikWorker = {
         for (const row of rows.results||[]) {
           try {
             const key=row.setting_key.slice(3), item=JSON.parse(row.setting_value);
-            if (key === "home" && item.enabled && (!item.start || item.start<=today) && (!item.end || item.end>=today)) ads.home=item;
+            if (key === "home" && item.enabled && (!item.start || item.start<=today) && (!item.end || item.end>=today)) ads.home={...item,placements:Array.isArray(item.placements)?item.placements:AD_PLACEMENTS};
           } catch {}
         }
         return json({ads});
@@ -923,7 +1101,8 @@ const vidpikWorker = {
       let body={}; try { body=await request.json(); } catch {}
       const type=String(body.type||"").slice(0,40);
       if (!["page_view","search","resolve","download","download_started","download_complete","download_failed","download_cancelled","download_paused","download_resumed","ad_click","ad_impression"].includes(type)) return json({error:"رویداد نامعتبر است."},400);
-      await recordEvent(env,type,request,{query:body.query||body.adId||"",page:body.page||"/"});
+      const dlExtra = type.startsWith("download_") ? { downloadId: String(body.downloadId || "").slice(0,80) || undefined, title: body.title, quality: body.quality, provider: body.provider } : {};
+      await recordEvent(env,type,request,{query:body.query||body.adId||"",page:body.page||"/",...dlExtra});
       return json({ok:true});
     }
     if (url.pathname === "/api/health") {
@@ -1142,7 +1321,7 @@ const vidpikWorker = {
       if (!raw || raw.length > 2048) return json({ error: "لینک ویدیو را وارد کن." }, 400);
       const provider = detectProvider(raw, env);
       if (!provider) return json({ error: "این سایت پشتیبانی نمی‌شود. فعلاً لینک ویدیوهای آپارات و نماشا را وارد کن." }, 400);
-      await recordEvent(env, "resolve", request);
+      await recordEvent(env, "resolve", request, { query: provider.id });
       try {
         if (provider.id === "aparat") {
           const result = await resolveAparat(raw);
