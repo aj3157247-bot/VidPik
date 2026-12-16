@@ -432,6 +432,42 @@ async function adminApi(request, env, url) {
   }
   if (!db) return json({ error: "پایگاه داده D1 وصل نیست. دیتابیس را بساز و binding با نام DB اضافه کن." }, 503);
 
+  const P0 = (sql, ...a) => db.prepare(sql).bind(...a);
+  const audit = what => recordEvent(env, "admin_action", request, { query: String(what).slice(0, 160) });
+
+  /* ---- realtime ---- */
+  if (path === "/api/admin/live" && method === "GET") {
+    const res = await db.batch([
+      P0("SELECT COUNT(DISTINCT session_id) n FROM analytics_events WHERE created_at>=? AND event_type NOT LIKE 'admin_%'", isoAgo(5 * 60000)),
+      P0("SELECT COUNT(*) n FROM analytics_events WHERE created_at>=? AND event_type NOT LIKE 'admin_%'", isoAgo(60000)),
+      P0("SELECT event_type,query_text,country,device,created_at FROM analytics_events WHERE event_type NOT LIKE 'admin_%' ORDER BY id DESC LIMIT 12"),
+      P0("SELECT substr(created_at,1,16) m, COUNT(*) n FROM analytics_events WHERE created_at>=? AND event_type NOT LIKE 'admin_%' GROUP BY m ORDER BY m", isoAgo(30 * 60000))
+    ]);
+    return json({ online: Number(res[0].results?.[0]?.n) || 0, perMinute: Number(res[1].results?.[0]?.n) || 0, recent: res[2].results || [], series: res[3].results || [], now: new Date().toISOString() });
+  }
+  if (path === "/api/admin/audit" && method === "GET") {
+    const rows = await db.prepare("SELECT event_type,query_text,country,device,created_at FROM analytics_events WHERE event_type IN ('admin_login','admin_login_failed','admin_action') ORDER BY id DESC LIMIT 40").all();
+    return json({ items: rows.results || [] });
+  }
+  /* ---- site announcement ---- */
+  if (path === "/api/admin/announcement" && method === "GET") {
+    const row = await db.prepare("SELECT setting_value FROM site_settings WHERE setting_key='announcement'").first();
+    let a = {}; try { a = JSON.parse(row?.setting_value || "{}"); } catch {}
+    return json({ enabled: !!a.enabled, text: a.text || "", link: a.link || "", linkText: a.linkText || "", tone: a.tone || "info", id: a.id || "" });
+  }
+  if (path === "/api/admin/announcement" && method === "PUT") {
+    let body = {}; try { body = await request.json(); } catch { return json({ error: "داده‌های ارسالی معتبر نیست." }, 400); }
+    const link = String(body.link || "").trim();
+    if (link) { try { const u = new URL(link); if (u.protocol !== "https:" && u.protocol !== "http:") throw 0; } catch { return json({ error: "لینک اعلان باید با http:// یا https:// شروع شود." }, 400); } }
+    const tone = ["info", "success", "warn"].includes(body.tone) ? body.tone : "info";
+    const text = String(body.text || "").trim().slice(0, 300);
+    if (body.enabled && !text) return json({ error: "برای فعال‌کردن اعلان، متن آن را بنویس." }, 400);
+    const value = JSON.stringify({ enabled: !!body.enabled, text, link, linkText: String(body.linkText || "").trim().slice(0, 30), tone, id: Date.now().toString(36) });
+    await db.prepare("INSERT INTO site_settings(setting_key,setting_value,updated_at) VALUES(?,?,?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=excluded.updated_at").bind("announcement", value, new Date().toISOString()).run();
+    await audit("announcement_save:" + (body.enabled ? "on" : "off"));
+    return json({ ok: true });
+  }
+
   /* ---- statistics ---- */
   if (path === "/api/admin/stats" && method === "GET") {
     const range = Math.max(1, Math.min(90, Number(url.searchParams.get("range") || 7)));
@@ -452,7 +488,10 @@ async function adminApi(request, env, url) {
       P("SELECT event_type,query_text,session_id,created_at FROM analytics_events WHERE event_type LIKE 'download_%' AND created_at>=? ORDER BY id DESC LIMIT 3000", since),
       P("SELECT strftime('%H', created_at, '+210 minutes') hour, COUNT(*) n FROM analytics_events WHERE event_type='page_view' AND created_at>=? GROUP BY hour ORDER BY hour", since),
       P("SELECT event_type,page,query_text,referrer_host,country,device,created_at FROM analytics_events WHERE event_type NOT LIKE 'admin_%' ORDER BY id DESC LIMIT 25"),
-      P("SELECT query_text ad_id,page placement,SUM(event_type='ad_impression') impressions,SUM(event_type='ad_click') clicks,COUNT(DISTINCT CASE WHEN event_type='ad_impression' THEN session_id END) unique_viewers,MAX(created_at) last_seen FROM analytics_events WHERE event_type IN ('ad_impression','ad_click') AND created_at>=? AND TRIM(query_text)<>'' GROUP BY query_text,page ORDER BY impressions DESC,clicks DESC", since)
+      P("SELECT query_text ad_id,page placement,SUM(event_type='ad_impression') impressions,SUM(event_type='ad_click') clicks,COUNT(DISTINCT CASE WHEN event_type='ad_impression' THEN session_id END) unique_viewers,MAX(created_at) last_seen FROM analytics_events WHERE event_type IN ('ad_impression','ad_click') AND created_at>=? AND TRIM(query_text)<>'' GROUP BY query_text,page ORDER BY impressions DESC,clicks DESC", since),
+      P("SELECT COUNT(DISTINCT CASE WHEN event_type='page_view' THEN session_id END) visit, COUNT(DISTINCT CASE WHEN event_type IN ('search','browse') THEN session_id END) searched, COUNT(DISTINCT CASE WHEN event_type='resolve' THEN session_id END) resolved, COUNT(DISTINCT CASE WHEN event_type IN ('download_started','download') THEN session_id END) started, COUNT(DISTINCT CASE WHEN event_type='download_complete' THEN session_id END) completed FROM analytics_events WHERE created_at>=? AND event_type NOT LIKE 'admin_%'", since),
+      P("SELECT event_type,query_text,COUNT(*) n FROM analytics_events WHERE event_type IN ('resolve_failed','resolve_empty') AND created_at>=? GROUP BY event_type,query_text ORDER BY n DESC LIMIT 14", since),
+      P("SELECT substr(query_text,instr(query_text,':')+1) cat,COUNT(*) n FROM analytics_events WHERE event_type='browse' AND created_at>=? GROUP BY cat ORDER BY n DESC LIMIT 12", since)
     ]);
     const R = i => res[i]?.results || [];
     const num = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, Number(v) || 0]));
@@ -474,7 +513,8 @@ async function adminApi(request, env, url) {
     return json({
       range, ...totals, downloads: totals.downloads || 0, prev, downloadActive, downloadIncomplete: (totals.downloadCancelled || 0) + (totals.downloadFailed || 0),
       daily: R(2), topPages: R(3), sources: R(4), countries: R(5), devices: R(6), topSearches: R(7), latestSearches: R(8), providers: R(9),
-      hours: R(11), recent: R(12), adStats, topDownloads, qualities, downloadProviders
+      hours: R(11), recent: R(12), adStats, topDownloads, qualities, downloadProviders,
+      funnel: num(R(14)[0]), failures: R(15), browse: R(16)
     });
   }
 
@@ -526,6 +566,7 @@ async function adminApi(request, env, url) {
     if (!Number.isSafeInteger(id) || id < 1 || reply.length < 1 || reply.length > 2000) return json({ error: "شناسه پیام یا متن پاسخ معتبر نیست." }, 400);
     const result = await db.prepare("UPDATE feedback_messages SET reply=?,status='answered',replied_at=? WHERE id=?").bind(reply, new Date().toISOString(), id).run();
     if (!result.meta?.changes) return json({ error: "پیام پیدا نشد." }, 404);
+    await audit("feedback_reply:" + id);
     return json({ ok: true });
   }
   if (path === "/api/admin/feedback/status" && method === "POST") {
@@ -542,6 +583,7 @@ async function adminApi(request, env, url) {
     if (!Number.isSafeInteger(id) || id < 1) return json({ error: "شناسه پیام معتبر نیست." }, 400);
     const result = await db.prepare("DELETE FROM feedback_messages WHERE id=?").bind(id).run();
     if (!result.meta?.changes) return json({ error: "پیام پیدا نشد." }, 404);
+    await audit("feedback_delete:" + id);
     return json({ ok: true });
   }
 
@@ -561,6 +603,7 @@ async function adminApi(request, env, url) {
     const placements = Array.isArray(item.placements) ? item.placements.filter(p => AD_PLACEMENTS.includes(p)) : AD_PLACEMENTS;
     const value = JSON.stringify({ title: String(item.title || "").slice(0, 120), text: String(item.text || "").slice(0, 1000), url: link, image, button: String(item.button || "مشاهده تبلیغ").slice(0, 40), start: day(item.start), end: day(item.end), enabled: !!item.enabled, placements });
     await db.prepare("INSERT INTO site_settings(setting_key,setting_value,updated_at) VALUES(?,?,?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=excluded.updated_at").bind("ad_home", value, new Date().toISOString()).run();
+    await audit("ads_save:" + (item.enabled ? "on" : "off") + ":" + placements.join("+"));
     return json({ ok: true });
   }
 
@@ -579,6 +622,7 @@ async function adminApi(request, env, url) {
     const days = Number(body.days);
     if (!Number.isFinite(days) || days < 7 || days > 3650) return json({ error: "بازهٔ نگه‌داری باید حداقل ۷ روز باشد." }, 400);
     const result = await db.prepare("DELETE FROM analytics_events WHERE created_at<?").bind(isoAgo(days * 86400000)).run();
+    await audit("purge:" + days + "d:" + (result.meta?.changes || 0));
     return json({ ok: true, deleted: result.meta?.changes || 0 });
   }
   if (path === "/api/admin/system" && method === "GET") {
@@ -838,8 +882,11 @@ async function resolveFromPage(raw, provider, env, origin) {
   const mediaSources = (await Promise.all(grouped.playback.map(g => mk(g, g.playUrl || g.dlUrl || g.anyUrl)))).filter(Boolean);
   let thumbnail = "";
   try { const t = new URL(page.thumbnail, response.url || pageUrl); if (t.protocol === "https:" || t.protocol === "http:") { t.protocol = "https:"; thumbnail = t.href; } } catch {}
+  let related = [];
+  if (provider.id === "namasha") { try { const selfId = pageIdFor(provider, raw).id; related = parseNamashaListing(html, response.url || pageUrl).filter(i => !i.url.endsWith("/" + selfId)).slice(0, 18); } catch {} }
   return {
     provider: { id: provider.id, name: provider.name },
+    related,
     title: (page.title || "ویدیوی " + provider.name).slice(0, 300),
     uploader: page.uploader,
     thumbnail,
@@ -851,64 +898,117 @@ async function resolveFromPage(raw, provider, env, origin) {
   };
 }
 // Search for Namasha: Google/SerpAPI (if configured) first, then a best-effort scrape of the site's own search page.
+// ---- Namasha listings: tag pages (namasha.com/tag/<tag>), search, related videos ----
+const NAMASHA_CATS = {
+  all:      { name: "تازه‌ها و پیشنهادها", tags: ["film", "movies", "movie"] },
+  foreign:  { name: "سینمایی خارجی", tags: ["فیلم-سینمایی-خارجی", "فیلم-خارجی"] },
+  iran:     { name: "سینمایی ایرانی", tags: ["فیلم-سینمایی-ایرانی", "فیلم-ایرانی"] },
+  series:   { name: "سریال", tags: ["سریال", "series"] },
+  anim:     { name: "انیمیشن", tags: ["انیمیشن", "animation"] },
+  doc:      { name: "مستند", tags: ["مستند", "documentary"] },
+  funny:    { name: "طنز", tags: ["طنز", "کلیپ-طنز"] },
+  edu:      { name: "آموزشی", tags: ["آموزشی", "آموزش"] },
+  music:    { name: "موسیقی", tags: ["موسیقی", "music"] },
+  kids:     { name: "کودک", tags: ["کودک", "کارتون"] },
+  sport:    { name: "ورزشی", tags: ["ورزشی", "ورزش"] },
+  short:    { name: "فیلم کوتاه", tags: ["فیلم-کوتاه", "short-film"] },
+  trailer:  { name: "تیزر و تریلر", tags: ["تریلر", "تیزر", "trailer"] }
+};
+const TIME_AGO_RE = /(?:\d+\s*)?(?:سال|ماه|هفته|روز|ساعت|دقیقه)\s*پیش|پارسال|امروز|دیروز/g;
+const DURATION_RE = /(?:^|\s)((?:\d{1,2}:)?\d{1,2}:\d{2})(?=\s|$)/;
+function cleanListingTitle(raw) {
+  let t = latinDigits(decodeEntities(String(raw || "").replace(/<[^>]*>/g, " "))).replace(/\s+/g, " ").trim();
+  t = t.replace(DURATION_RE, " ").replace(TIME_AGO_RE, " ").replace(/\s+/g, " ").trim();
+  return t.slice(0, 200);
+}
+function safeHttpsUrl(raw, base) {
+  try { const t = new URL(decodeEntities(String(raw || "")).trim(), base); if (t.protocol !== "https:" && t.protocol !== "http:") return ""; t.protocol = "https:"; return t.href; } catch { return ""; }
+}
+// Aggregates every anchor that points to /v/<id> so image-only and title-only anchors of one card merge into one item.
 function parseNamashaListing(html, baseUrl) {
-  const items = []; const seen = new Set();
+  const byId = new Map();
   for (const m of html.matchAll(/<a\b([^>]*?)>([\s\S]*?)<\/a>/gi)) {
     const href = (m[1].match(/href\s*=\s*"([^"]*)"/i) || m[1].match(/href\s*=\s*'([^']*)'/i) || [])[1];
     if (!href) continue;
     let u; try { u = new URL(decodeEntities(href), baseUrl); } catch { continue; }
     const idm = u.pathname.match(/^\/v\/([A-Za-z0-9_-]{4,24})(?:\/|$)/);
-    if (!idm || !/(^|\.)namasha\.com$/i.test(u.hostname) || seen.has(idm[1])) continue;
-    const inner = m[2];
-    const img = (inner.match(/<img\b[^>]*?(?:data-src|src)\s*=\s*["']([^"']+)["']/i) || [])[1] || "";
-    const alt = (inner.match(/<img\b[^>]*?alt\s*=\s*["']([^"']*)["']/i) || [])[1] || "";
-    let title = decodeEntities(inner.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim().replace(/^[\d۰-۹]{1,2}:[\d۰-۹]{2}(?::[\d۰-۹]{2})?\s*/, "");
-    title = (title || decodeEntities(alt) || (m[1].match(/title\s*=\s*"([^"]*)"/i) || [])[1] || "").slice(0, 200);
-    if (!title) continue;
-    let thumbnail = ""; try { const t = new URL(img, baseUrl); if (t.protocol === "https:" || t.protocol === "http:") { t.protocol = "https:"; thumbnail = t.href; } } catch {}
-    seen.add(idm[1]);
-    items.push({ title, url: "https://www.namasha.com/v/" + idm[1], thumbnail, snippet: "", uploader: "نماشا", source: "نماشا", provider: "namasha" });
+    if (!idm || !/(^|\.)namasha\.com$/i.test(u.hostname)) continue;
+    const id = idm[1]; const inner = m[2];
+    const rec = byId.get(id) || { id, title: "", thumbnail: "", duration: "", order: byId.size };
+    const img = (inner.match(/<img\b[^>]*?(?:data-src|data-original|src)\s*=\s*["']([^"']+)["']/i) || [])[1] || "";
+    if (img && !rec.thumbnail && !/^data:/i.test(img)) rec.thumbnail = safeHttpsUrl(img, baseUrl);
+    const dm = latinDigits(inner.replace(/<[^>]*>/g, " ")).match(DURATION_RE);
+    if (dm && !rec.duration) rec.duration = dm[1];
+    const heading = (inner.match(/<h[1-6][^>]*>([\s\S]*?)<\/h[1-6]>/i) || [])[1];
+    const attrTitle = (m[1].match(/title\s*=\s*"([^"]*)"/i) || [])[1];
+    const alt = (inner.match(/<img\b[^>]*?alt\s*=\s*["']([^"']*)["']/i) || [])[1];
+    const cands = [heading, attrTitle, alt, inner].map(cleanListingTitle).filter(x => x.length > 1);
+    for (const c of cands) { if (c.length > rec.title.length && c.length <= 200) { rec.title = c; break; } }
+    byId.set(id, rec);
   }
-  return items;
+  return [...byId.values()].filter(r => r.title).sort((a, b) => a.order - b.order).map(r => ({
+    title: r.title, url: "https://www.namasha.com/v/" + r.id, thumbnail: r.thumbnail, duration: r.duration, snippet: "", uploader: "نماشا", source: "نماشا", provider: "namasha"
+  }));
+}
+const listingCache = new Map();
+async function fetchNamashaListing(target) {
+  const hit = listingCache.get(target);
+  if (hit && Date.now() - hit.at < 600000) return hit.items;
+  const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch(target, { headers: PAGE_HEADERS("https://www.namasha.com/"), redirect: "follow", signal: ctl.signal });
+    if (!r.ok || !/(^|\.)namasha\.com$/i.test(new URL(r.url || target).hostname)) return [];
+    const items = parseNamashaListing(await r.text(), r.url || target);
+    if (items.length) { listingCache.set(target, { at: Date.now(), items }); if (listingCache.size > 80) listingCache.delete(listingCache.keys().next().value); }
+    return items;
+  } catch { return []; } finally { clearTimeout(timer); }
+}
+const tagUrl = (tag, page) => "https://www.namasha.com/tag/" + encodeURIComponent(String(tag).trim().replace(/\s+/g, "-")) + (page > 1 ? "?page=" + page : "");
+function mergeItems(...lists) { const seen = new Set(); const out = []; for (const list of lists) for (const i of list || []) if (i && i.url && !seen.has(i.url)) { seen.add(i.url); out.push(i); } return out; }
+async function browseNamasha(cat, page) {
+  const def = NAMASHA_CATS[cat]; if (!def) return null;
+  const lists = await Promise.all(def.tags.map(t => fetchNamashaListing(tagUrl(t, page))));
+  const items = mergeItems(...lists).slice(0, 48);
+  return { items, hasMore: items.length >= 12 && page < 8, name: def.name };
 }
 async function searchNamasha(q, page, env) {
-  const items = []; let hasMore = false;
-  const push = list => { const known = new Set(items.map(i => i.url)); for (const i of list) if (!known.has(i.url)) { known.add(i.url); items.push(i); } };
+  let items = []; let hasMore = false;
   const fromGoogle = (list) => (Array.isArray(list) ? list : []).map(item => {
     let u; try { u = new URL(String(item.link || item.url || "")); } catch { return null; }
     const idm = u.pathname.match(/^\/v\/([A-Za-z0-9_-]{4,24})(?:\/|$)/);
     if (!idm || !/(^|\.)namasha\.com$/i.test(u.hostname)) return null;
-    let thumbnail = String(item.thumbnail || item.pagemap?.cse_thumbnail?.[0]?.src || item.pagemap?.cse_image?.[0]?.src || "");
-    try { const t = new URL(thumbnail); thumbnail = t.protocol === "https:" ? t.href : ""; } catch { thumbnail = ""; }
-    return { title: String(item.title || "ویدیوی نماشا").replace(/\s*[-–|]\s*نماشا\s*$/, "").slice(0, 300), url: "https://www.namasha.com/v/" + idm[1], thumbnail, snippet: String(item.snippet || "").slice(0, 400), uploader: "نماشا", source: "نماشا", provider: "namasha" };
+    const thumbnail = safeHttpsUrl(item.thumbnail || item.pagemap?.cse_thumbnail?.[0]?.src || item.pagemap?.cse_image?.[0]?.src || "", "https://www.namasha.com/");
+    return { title: cleanListingTitle(String(item.title || "ویدیوی نماشا").replace(/\s*[-–|]\s*نماشا\s*$/, "")) || "ویدیوی نماشا", url: "https://www.namasha.com/v/" + idm[1], thumbnail, duration: "", snippet: String(item.snippet || "").slice(0, 400), uploader: "نماشا", source: "نماشا", provider: "namasha" };
   }).filter(Boolean);
-  try {
-    if (env.SERPAPI_KEY) {
+  const tasks = [];
+  if (env.SERPAPI_KEY) tasks.push((async () => {
+    const out = [];
+    for (const start of [(page - 1) * 20, (page - 1) * 20 + 10]) {
       const e = new URL("https://serpapi.com/search.json");
-      e.searchParams.set("engine", "google"); e.searchParams.set("q", "site:namasha.com/v " + q); e.searchParams.set("num", "10");
-      e.searchParams.set("start", String((page - 1) * 10)); e.searchParams.set("api_key", env.SERPAPI_KEY);
-      const r = await fetch(e.toString(), { headers: { accept: "application/json" } });
-      const b = await r.json().catch(() => null);
-      if (r.ok && Array.isArray(b?.organic_results)) { push(fromGoogle(b.organic_results)); hasMore = Boolean(b.serpapi_pagination?.next); }
-    } else if (env.GOOGLE_API_KEY && env.GOOGLE_CSE_ID) {
-      const e = new URL("https://www.googleapis.com/customsearch/v1");
-      e.searchParams.set("key", env.GOOGLE_API_KEY); e.searchParams.set("cx", env.GOOGLE_CSE_ID); e.searchParams.set("q", "site:namasha.com/v " + q);
-      e.searchParams.set("num", "10"); e.searchParams.set("start", String((page - 1) * 10 + 1));
-      const r = await fetch(e.toString(), { headers: { accept: "application/json" } });
-      const b = await r.json().catch(() => null);
-      if (r.ok && Array.isArray(b?.items)) { push(fromGoogle(b.items)); hasMore = Boolean(b.queries?.nextPage?.length); }
+      e.searchParams.set("engine", "google"); e.searchParams.set("q", "site:namasha.com/v " + q); e.searchParams.set("num", "10"); e.searchParams.set("start", String(start)); e.searchParams.set("api_key", env.SERPAPI_KEY);
+      try { const r = await fetch(e.toString(), { headers: { accept: "application/json" } }); const b = await r.json().catch(() => null); if (r.ok && Array.isArray(b?.organic_results)) out.push(...fromGoogle(b.organic_results)); } catch {}
     }
-  } catch {}
-  if (!items.length) {
-    try {
-      const e = new URL("https://www.namasha.com/search");
-      e.searchParams.set("q", q); if (page > 1) e.searchParams.set("page", String(page));
-      const r = await fetch(e.toString(), { headers: PAGE_HEADERS("https://www.namasha.com/"), redirect: "follow" });
-      if (r.ok && /(^|\.)namasha\.com$/i.test(new URL(r.url || e.toString()).hostname)) { push(parseNamashaListing(await r.text(), r.url || e.toString())); hasMore = items.length >= 10; }
-    } catch {}
-  }
-  return { items: items.slice(0, 20), hasMore };
+    return out;
+  })());
+  else if (env.GOOGLE_API_KEY && env.GOOGLE_CSE_ID) tasks.push((async () => {
+    const out = [];
+    for (const start of [(page - 1) * 20 + 1, (page - 1) * 20 + 11]) {
+      const e = new URL("https://www.googleapis.com/customsearch/v1");
+      e.searchParams.set("key", env.GOOGLE_API_KEY); e.searchParams.set("cx", env.GOOGLE_CSE_ID); e.searchParams.set("q", "site:namasha.com/v " + q); e.searchParams.set("num", "10"); e.searchParams.set("start", String(start));
+      try { const r = await fetch(e.toString(), { headers: { accept: "application/json" } }); const b = await r.json().catch(() => null); if (r.ok && Array.isArray(b?.items)) out.push(...fromGoogle(b.items)); } catch {}
+    }
+    return out;
+  })());
+  tasks.push((async () => { const e = new URL("https://www.namasha.com/search"); e.searchParams.set("q", q); if (page > 1) e.searchParams.set("page", String(page)); return fetchNamashaListing(e.toString()); })());
+  const words = [...new Set(q.split(/\s+/).map(w => w.trim()).filter(w => w.length > 2))].slice(0, 3);
+  const tags = [...new Set([q.trim(), ...(words.length > 1 ? words : [])])].slice(0, 4);
+  for (const t of tags) tasks.push(fetchNamashaListing(tagUrl(t, page)));
+  const results = await Promise.all(tasks.map(t => t.catch(() => [])));
+  items = mergeItems(...results).slice(0, 48);
+  hasMore = items.length >= 12 && page < 8;
+  return { items, hasMore };
 }
+
 
 /* ===================== Brand assets: served by the Worker itself ===================== */
 // The app icon, manifest and favicons live here (not only as static files) so the home-screen icon can never
@@ -1016,6 +1116,11 @@ const vidpikWorker = {
       h.set("x-robots-tag", "noindex, nofollow"); h.set("cache-control", "no-store"); h.set("x-frame-options", "DENY"); h.set("referrer-policy", "no-referrer"); h.set("x-content-type-options", "nosniff");
       h.set("content-security-policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
       return new Response(request.method === "HEAD" ? null : page.body, { status: page.status, headers: h });
+    }
+    if (url.pathname === "/api/announcement" && request.method === "GET") {
+      let ann = null; const adb = getDb(env);
+      if (adb) { try { const row = await adb.prepare("SELECT setting_value FROM site_settings WHERE setting_key='announcement'").first(); if (row) { const a = JSON.parse(row.setting_value); if (a.enabled && a.text) ann = { id: a.id || "", text: a.text, link: a.link || "", linkText: a.linkText || "", tone: a.tone || "info" }; } } catch {} }
+      return json({ announcement: ann });
     }
     if (url.pathname === "/api/app-info" && request.method === "GET") { return json({ ...(await apkInfo(env, url.origin)), file: "/download/VidPik.apk" }); }
     if (url.pathname === "/download/VidPik.apk" && (request.method === "GET" || request.method === "HEAD")) {
@@ -1315,6 +1420,15 @@ const vidpikWorker = {
       const entries = await Promise.all(ids.map(async id => [id, await checkVideo(id)]));
       return json({ results: Object.fromEntries(entries) });
     }
+    if (url.pathname === "/api/browse" && request.method === "GET") {
+      if ((url.searchParams.get("src") || "") !== "namasha") return json({ error: "این منبع دسته‌بندی ندارد." }, 400);
+      const cat = String(url.searchParams.get("cat") || "all");
+      const page = Math.max(1, Math.min(8, Number.parseInt(url.searchParams.get("page") || "1", 10) || 1));
+      if (page === 1) await recordEvent(env, "browse", request, { query: "namasha:" + cat });
+      const out = await browseNamasha(cat, page);
+      if (!out) return json({ error: "دستهٔ نامعتبر است." }, 400);
+      return json({ items: out.items, page, hasMore: out.hasMore, provider: "نماشا", category: out.name, next: "" });
+    }
     if (url.pathname === "/api/resolve") {
       if (request.method !== "GET") return json({ error: "فقط درخواست GET پذیرفته می‌شود." }, 405);
       const raw = url.searchParams.get("url");
@@ -1329,10 +1443,13 @@ const vidpikWorker = {
           return json({ ...result, provider: { id: "aparat", name: "آپارات" } });
         }
         const result = await resolveFromPage(raw, provider, env, url.origin);
-        if (result.missing) return json({ error: "این ویدیو در " + provider.name + " پیدا نشد؛ ممکن است حذف شده یا لینک اشتباه باشد.", missing: true }, 404);
+        if (result.missing) { await recordEvent(env, "resolve_failed", request, { query: provider.id + ": ویدیو پیدا نشد" }); return json({ error: "این ویدیو در " + provider.name + " پیدا نشد؛ ممکن است حذف شده یا لینک اشتباه باشد.", missing: true }, 404); }
+        if (!result.downloads || !result.downloads.length) await recordEvent(env, "resolve_empty", request, { query: provider.id + ": لینک دانلود پیدا نشد" });
         return json(result);
       } catch (error) {
-        return json({ error: error instanceof Error ? error.message : "خطای نامشخص." }, 400);
+        const msg = error instanceof Error ? error.message : "خطای نامشخص.";
+        await recordEvent(env, "resolve_failed", request, { query: provider.id + ": " + msg.slice(0, 120) });
+        return json({ error: msg }, 400);
       }
     }
     // Diagnostics for non-Aparat sources: what the Worker receives and which media links it can extract.
