@@ -138,6 +138,37 @@ tr:hover td{background:var(--panel2)}
 .section{display:none}.section.active{display:block;animation:fade .25s ease}@keyframes fade{from{opacity:.4}to{opacity:1}}
 .ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.live{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:14px 16px;margin-bottom:14px;background:linear-gradient(135deg,#5a5ce214,#8a6bff14)}
+.live-main{display:flex;align-items:center;gap:20px}.live-main div{display:grid;line-height:1.3}.live-main b{font-size:22px}.live-main small{color:var(--muted);font-size:11.5px}
+.pulse{width:12px;height:12px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 #16a36266;animation:pulse 1.8s infinite}@keyframes pulse{70%{box-shadow:0 0 0 10px #16a36200}100%{box-shadow:0 0 0 0 #16a36200}}
+.live-spark{flex:1;min-width:140px;height:40px}.live-spark svg{width:100%;height:40px}
+.auto{display:flex;gap:7px;align-items:center;font-size:12px;color:var(--muted);cursor:pointer;margin-inline-start:auto}
+.insights{display:grid;gap:8px;margin-bottom:14px}
+.insight{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow)}
+.insight .ii{font-size:20px}.insight b{display:block;font-size:13.5px}.insight span{color:var(--muted);font-size:12.5px}
+.insight.bad{border-color:#e5484d66;background:linear-gradient(90deg,#e5484d12,transparent)}.insight.warn{border-color:#e69a0b66;background:linear-gradient(90deg,#e69a0b14,transparent)}.insight.good{border-color:#16a36255;background:linear-gradient(90deg,#16a3621a,transparent)}.insight.info{border-color:#5a5ce255;background:linear-gradient(90deg,#5a5ce214,transparent)}
+.insight .btn{margin-inline-start:auto;white-space:nowrap}
+.fn{display:grid;gap:10px}.fn-row{display:grid;grid-template-columns:96px 1fr auto;gap:10px;align-items:center;font-size:12.5px}
+.fn-bar{height:26px;border-radius:9px;background:var(--panel2);overflow:hidden;position:relative}.fn-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--brand2));border-radius:9px}
+.fn-row small{color:var(--muted)}
+.health{display:grid;gap:10px}.hrow{padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--panel2)}.hrow-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.hrow .why{margin-top:6px;color:var(--muted);font-size:12px}
+.palette{align-items:start;padding-top:12vh}.palette .box{width:min(560px,100%);padding:12px}.pal-list{display:grid;gap:2px;margin-top:8px;max-height:46vh;overflow:auto}
+.pal-item{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;cursor:pointer;border:0;background:transparent;text-align:right;width:100%}.pal-item.sel,.pal-item:hover{background:var(--panel2);color:var(--brand)}.pal-item .k{margin-inline-start:auto;color:var(--muted);font-size:11px}
+.pal-hint{margin-top:8px;color:var(--muted);font-size:11px;text-align:center}
+.ann-preview{margin-top:12px;border-radius:14px;padding:10px 14px;font-size:13px;display:flex;gap:10px;align-items:center}
+.ann-preview.info{background:#5a5ce21c;color:var(--brand)}.ann-preview.success{background:#16a3621f;color:var(--ok)}.ann-preview.warn{background:#e69a0b24;color:var(--warn)}
+.audit-row{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:12.5px;align-items:center}.audit-row:first-child{border-top:0}.audit-row .t{margin-inline-start:auto;color:var(--muted);white-space:nowrap}
+@media (max-width:700px){
+ .tablewrap{border:0}.tablewrap table.cards{min-width:0}
+ table.cards thead{display:none}table.cards,table.cards tbody,table.cards tr,table.cards td{display:block;width:100%}
+ table.cards tr{padding:10px 12px;border:1px solid var(--line);border-radius:14px;margin-bottom:8px;background:var(--panel2)}
+ table.cards td{border:0;padding:3px 0;display:flex;gap:10px;justify-content:space-between;word-break:break-word}
+ table.cards td:before{content:attr(data-l);color:var(--muted);font-size:11.5px;font-weight:700;flex:0 0 auto}
+ table.cards tr:hover td{background:transparent}
+ .insight{flex-wrap:wrap}.insight .btn{margin-inline-start:0}.fn-row{grid-template-columns:78px 1fr auto}
+}
 </style>
 </head>
 <body>
@@ -168,6 +199,7 @@ tr:hover td{background:var(--panel2)}
    <div><h1 id="title">نمای کلی</h1><div class="sub" id="subtitle"></div></div>
    <div class="spacer"></div>
    <div class="top-actions"><div class="seg" id="rangeSeg" role="group" aria-label="بازهٔ زمانی"><button data-r="1">امروز</button><button data-r="7" class="on">۷ روز</button><button data-r="30">۳۰ روز</button><button data-r="90">۹۰ روز</button></div>
+   <button class="icon-btn" id="palBtn" title="دستورها (Ctrl+K)" type="button">⌘</button>
    <button class="icon-btn" id="refreshBtn" title="تازه‌سازی" type="button">↻</button>
    <button class="icon-btn hidden" id="themeBtnM" title="پوسته" type="button">🌓</button>
    <button class="icon-btn" id="logoutBtnM" title="خروج" type="button">⎋</button></div>
@@ -175,11 +207,16 @@ tr:hover td{background:var(--panel2)}
 
   <!-- overview -->
   <section class="section active" id="s-overview">
+   <div class="card live" id="liveCard"><div class="live-main"><span class="pulse" aria-hidden="true"></span><div><b id="liveOnline">—</b><small>آنلاین در ۵ دقیقهٔ اخیر</small></div><div><b id="livePerMin">—</b><small>رویداد در یک دقیقهٔ اخیر</small></div></div><div id="liveSpark" class="live-spark" aria-hidden="true"></div><label class="auto"><input type="checkbox" id="autoRefresh" checked> به‌روزرسانی خودکار</label></div>
+   <div id="insights" class="insights"></div>
    <div class="grid kpis" id="kpis"></div>
    <div class="grid" style="margin-top:14px"><div class="card"><h3>فعالیت روزانه <small id="dailyNote"></small></h3><div id="dailyChart"></div><div class="legend" id="dailyLegend"></div></div></div>
    <div class="grid cols2" style="margin-top:14px">
     <div class="card"><h3>منبع ویدیوها <small>بررسی لینک‌ها</small></h3><div id="providerDonut"></div></div>
     <div class="card"><h3>دستگاه‌ها <small>بازدیدکنندگان</small></h3><div id="deviceDonut"></div></div>
+    <div class="card"><h3>قیف تبدیل کاربران <small>بر اساس نشست یکتا</small></h3><div id="funnel"></div></div>
+    <div class="card"><h3>سلامت منابع <small>آپارات و نماشا</small></h3><div id="health"></div></div>
+    <div class="card"><h3>دسته‌های پربازدید نماشا</h3><div id="browseCats"></div></div>
     <div class="card"><h3>پرجست‌وجوترین عبارت‌ها</h3><div id="topSearches"></div></div>
     <div class="card"><h3>پردانلودترین ویدیوها</h3><div id="topDownloads"></div></div>
     <div class="card"><h3>کیفیت‌های دانلودشده</h3><div id="qualities"></div></div>
@@ -229,6 +266,14 @@ tr:hover td{background:var(--panel2)}
     <div class="grid" style="align-content:start">
      <div class="card"><h3>پیش‌نمایش در سایت</h3><div class="preview" id="adPreview"></div><p style="color:var(--muted);font-size:12px;margin:10px 0 0">نمایش واقعی با برچسب «تبلیغ» و بدون مزاحمت برای کاربر است.</p></div>
      <div class="card"><h3>عملکرد تبلیغ <small id="adRange"></small></h3><div id="adStats"></div></div>
+     <form class="card" id="annForm"><h3>اعلان سراسری سایت <small id="annState"></small></h3>
+      <p style="color:var(--muted);font-size:12.5px;margin:0 0 10px">یک نوار کوچک بالای سایت که کاربر می‌تواند ببندد؛ برای خبر نسخهٔ جدید، قطعی یا تخفیف.</p>
+      <div style="display:flex;align-items:center;gap:12px"><label class="switch"><input type="checkbox" id="annEnabled"><span></span></label><b>نمایش اعلان</b></div>
+      <div class="field"><label for="annText">متن اعلان</label><textarea class="textarea" id="annText" maxlength="300" style="min-height:64px" placeholder="مثلاً: نسخهٔ جدید اپلیکیشن منتشر شد 🎉"></textarea></div>
+      <div class="form2"><div class="field"><label for="annTone">نوع</label><select class="select" id="annTone"><option value="info">اطلاع‌رسانی</option><option value="success">خبر خوب</option><option value="warn">هشدار</option></select></div><div class="field"><label for="annLinkText">متن دکمه (اختیاری)</label><input class="input" id="annLinkText" maxlength="30" placeholder="مشاهده"></div></div>
+      <div class="field"><label for="annLink">لینک (اختیاری)</label><input class="input ltr" id="annLink" dir="ltr" placeholder="https://"></div>
+      <div class="ann-preview" id="annPreview"></div>
+      <div style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="annSave" type="submit">ذخیرهٔ اعلان</button></div></form>
     </div>
    </div>
   </section>
@@ -240,12 +285,14 @@ tr:hover td{background:var(--panel2)}
     <div class="grid" style="align-content:start">
      <div class="card"><h3>نگه‌داری داده</h3><div id="dataInfo" style="color:var(--muted);font-size:13px"></div><div class="toolbar" style="margin-top:12px"><select class="select" id="purgeDays" style="max-width:200px"><option value="30">قدیمی‌تر از ۳۰ روز</option><option value="60">قدیمی‌تر از ۶۰ روز</option><option value="90" selected>قدیمی‌تر از ۹۰ روز</option><option value="180">قدیمی‌تر از ۱۸۰ روز</option></select><button class="btn danger sm" id="purgeBtn" type="button">پاک‌سازی رویدادها</button></div><p style="color:var(--muted);font-size:12px;margin:0">پاک‌سازی فقط آمار قدیمی را حذف می‌کند، پیام‌ها و تنظیمات دست‌نخورده می‌مانند.</p></div>
      <div class="card"><h3>نشست و اتصال</h3><div id="sessionInfo" style="color:var(--muted);font-size:13px"></div></div>
+     <div class="card"><h3>گزارش فعالیت مدیر <small><button class="btn ghost sm" id="auditRefresh" type="button">تازه‌سازی</button></small></h3><div id="auditList"></div></div>
     </div>
    </div>
   </section>
  </main>
  <nav class="tabbar" id="tabbar"></nav>
 </div>
+<div class="modal palette hidden" id="palette" role="dialog" aria-modal="true" aria-label="دستورها"><div class="box"><input class="input" id="palInput" placeholder="کجا بروم؟ یا چه کاری انجام دهم؟" autocomplete="off"><div class="pal-list" id="palList" role="listbox"></div><div class="pal-hint">↑↓ حرکت · Enter اجرا · Esc بستن</div></div></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <div class="tip hidden" id="tip"></div>
 
@@ -309,13 +356,13 @@ function renderOverview(){const s=state.stats;if(!s)return;const days=fillDays(s
  const hrs=Array.from({length:24},(_,h)=>{const r=(s.hours||[]).find(x=>Number(x.hour)===h);return Number(r?.n)||0});const hm=Math.max(1,...hrs);
  $('hours').innerHTML=hrs.some(Boolean)?`<div class="hours">${hrs.map((v,h)=>`<div title="${fa(h)}:۰۰ — ${fa(v)} بازدید" style="height:${Math.max(4,v/hm*100)}%"></div>`).join('')}</div><div class="hours-lab"><span>۰۰</span><span>۰۶</span><span>۱۲</span><span>۱۸</span><span>۲۳</span></div>`:'<div class="empty">هنوز داده‌ای نیست</div>';
  const rec=s.recent||[];$('recent').innerHTML=rec.length?`<div class="tablewrap"><table><thead><tr><th>رویداد</th><th>جزئیات</th><th>کشور</th><th>دستگاه</th><th>زمان</th></tr></thead><tbody>${rec.map(x=>`<tr><td><span class="pill">${esc(evLabel(x.event_type))}</span></td><td>${esc(qDisplay(x))}</td><td>${esc(x.country)}</td><td>${esc(x.device)}</td><td>${esc(ago(x.created_at))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">هنوز فعالیتی ثبت نشده است</div>';
- $('subtitle').textContent=`به‌روزرسانی ${new Date().toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'})}`}
-async function loadOverview(){$('kpis').innerHTML=Array.from({length:6},()=>'<div class="card"><div class="skel" style="height:92px"></div></div>').join('');try{state.stats=await api('/api/admin/stats?range='+state.range);renderOverview();renderAdStats()}catch(e){toast(e.message,'err')}}
+ $('subtitle').textContent=`به‌روزرسانی ${new Date().toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'})}`;renderInsights();renderFunnel();renderHealth();renderBrowse();cardify($('recent'))}
+async function loadOverview(silent){if(!silent)$('kpis').innerHTML=Array.from({length:6},()=>'<div class="card"><div class="skel" style="height:92px"></div></div>').join('');try{const [st,ad,fb]=await Promise.all([api('/api/admin/stats?range='+state.range),api('/api/admin/ads').catch(()=>({})),api('/api/admin/feedback?limit=1').catch(()=>null)]);state.stats=st;state.adCfg=ad.home||null;state.fbCounts=fb?fb.counts:null;if(fb)setBadge(fb.counts.new);renderOverview();renderAdStats();loadLive();setAuto()}catch(e){if(!silent)toast(e.message,'err')}}
 /* ---------- tables ---------- */
 function pager(el,st,total,limit,cb){const from=total?st.offset+1:0,to=Math.min(total,st.offset+limit);el.innerHTML=`<button class="btn ghost sm" ${st.offset<=0?'disabled':''} data-p="prev" type="button">قبلی</button><span>${fa(from)}–${fa(to)} از ${fa(total)}</span><button class="btn ghost sm" ${to>=total?'disabled':''} data-p="next" type="button">بعدی</button>`;el.onclick=e=>{const b=e.target.closest('[data-p]');if(!b||b.disabled)return;st.offset=Math.max(0,st.offset+(b.dataset.p==='next'?limit:-limit));cb()}}
-async function loadSearches(){const el=$('searchTable');el.innerHTML=skeleton(5);try{const d=await api('/api/admin/searches?offset='+state.se.offset+'&q='+encodeURIComponent(state.se.q));el.innerHTML=d.searches.length?`<div class="tablewrap"><table><thead><tr><th>عبارت</th><th>کشور</th><th>دستگاه</th><th>منبع ورود</th><th>زمان</th></tr></thead><tbody>${d.searches.map(x=>`<tr><td><b>${esc(x.query)}</b></td><td>${esc(x.country)}</td><td>${esc(x.device)}</td><td>${esc(x.referrer_host)}</td><td>${esc(fdate(x.created_at))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">نتیجه‌ای پیدا نشد</div>';pager($('searchPager'),state.se,d.total,d.limit,loadSearches)}catch(e){el.innerHTML='';toast(e.message,'err')}}
+async function loadSearches(){const el=$('searchTable');el.innerHTML=skeleton(5);try{const d=await api('/api/admin/searches?offset='+state.se.offset+'&q='+encodeURIComponent(state.se.q));el.innerHTML=d.searches.length?`<div class="tablewrap"><table><thead><tr><th>عبارت</th><th>کشور</th><th>دستگاه</th><th>منبع ورود</th><th>زمان</th></tr></thead><tbody>${d.searches.map(x=>`<tr><td><b>${esc(x.query)}</b></td><td>${esc(x.country)}</td><td>${esc(x.device)}</td><td>${esc(x.referrer_host)}</td><td>${esc(fdate(x.created_at))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">نتیجه‌ای پیدا نشد</div>';cardify(el);pager($('searchPager'),state.se,d.total,d.limit,loadSearches)}catch(e){el.innerHTML='';toast(e.message,'err')}}
 async function loadEvents(){const el=$('eventTable');el.innerHTML=skeleton(5);try{const d=await api(`/api/admin/events?offset=${state.ev.offset}&type=${encodeURIComponent(state.ev.type)}&q=${encodeURIComponent(state.ev.q)}`);const sel=$('eventType');if(sel.options.length<=1)(d.types||[]).forEach(t=>{const o=document.createElement('option');o.value=t.event_type;o.textContent=evLabel(t.event_type)+' ('+fa(t.n)+')';sel.append(o)});
- el.innerHTML=d.events.length?`<div class="tablewrap"><table><thead><tr><th>رویداد</th><th>صفحه</th><th>جزئیات</th><th>کشور</th><th>دستگاه</th><th>زمان</th></tr></thead><tbody>${d.events.map(x=>`<tr><td><span class="pill">${esc(evLabel(x.event_type))}</span></td><td class="ltr">${esc(x.page)}</td><td>${esc(qDisplay(x))}</td><td>${esc(x.country)}</td><td>${esc(x.device)}</td><td>${esc(fdate(x.created_at))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">رویدادی پیدا نشد</div>';pager($('eventPager'),state.ev,d.total,d.limit,loadEvents)}catch(e){el.innerHTML='';toast(e.message,'err')}}
+ el.innerHTML=d.events.length?`<div class="tablewrap"><table><thead><tr><th>رویداد</th><th>صفحه</th><th>جزئیات</th><th>کشور</th><th>دستگاه</th><th>زمان</th></tr></thead><tbody>${d.events.map(x=>`<tr><td><span class="pill">${esc(evLabel(x.event_type))}</span></td><td class="ltr">${esc(x.page)}</td><td>${esc(qDisplay(x))}</td><td>${esc(x.country)}</td><td>${esc(x.device)}</td><td>${esc(fdate(x.created_at))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">رویدادی پیدا نشد</div>';cardify(el);pager($('eventPager'),state.ev,d.total,d.limit,loadEvents)}catch(e){el.innerHTML='';toast(e.message,'err')}}
 async function download(kind){try{const res=await api('/api/admin/export?kind='+kind+'&range='+Math.max(state.range,30),{raw:true});if(!res.ok)throw new Error('خروجی ساخته نشد.');const blob=await res.blob();const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`vidpik-${kind}-${new Date().toISOString().slice(0,10)}.csv`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000);toast('فایل CSV آماده شد ✓','ok')}catch(e){toast(e.message,'err')}}
 /* ---------- feedback ---------- */
 const TEMPLATES=['ممنون از پیام شما! بررسی می‌کنیم و نتیجه را همین‌جا اعلام می‌کنیم.','مشکل برطرف شد؛ لطفاً صفحه را یک بار کامل تازه‌سازی کن و دوباره امتحان کن.','پیشنهادت ثبت شد و در به‌روزرسانی‌های بعدی بررسی می‌شود. سپاس!'];
@@ -363,7 +410,7 @@ function mountNav(){$('nav').innerHTML=TABS.map(([k,l,i])=>`<button data-t="${k}
  [$('nav'),$('tabbar')].forEach(n=>n.addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)show(b.dataset.t)}))}
 function show(tab,silent){state.tab=tab;document.querySelectorAll('.section').forEach(s=>s.classList.toggle('active',s.id==='s-'+tab));document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('active',b.dataset.t===tab));$('title').textContent=TITLES[tab];
  $('rangeSeg').classList.toggle('hidden',!['overview','ads'].includes(tab));if(!silent&&location.hash!=='#'+tab)history.replaceState(null,'','#'+tab);window.scrollTo({top:0});
- ({overview:loadOverview,searches:loadSearches,events:loadEvents,feedback:loadFeedback,ads:()=>{loadAds();if(!state.stats)loadOverview()},system:loadSystem})[tab]()}
+ ({overview:loadOverview,searches:loadSearches,events:loadEvents,feedback:loadFeedback,ads:()=>{loadAds();loadAnnouncement();if(!state.stats)loadOverview()},system:()=>{loadSystem();loadAudit()}})[tab]();setAuto()}
 $('rangeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;state.range=Number(b.dataset.r);document.querySelectorAll('#rangeSeg button').forEach(x=>x.classList.toggle('on',x===b));loadOverview()});
 $('refreshBtn').addEventListener('click',()=>show(state.tab,true));
 $('searchQ').addEventListener('input',debounce(()=>{state.se.q=$('searchQ').value.trim();state.se.offset=0;loadSearches()},350));
@@ -372,6 +419,63 @@ $('eventType').addEventListener('change',()=>{state.ev.type=$('eventType').value
 $('fbQ').addEventListener('input',debounce(()=>{state.fb.q=$('fbQ').value.trim();state.fb.offset=0;loadFeedback()},350));
 $('exportSearches').addEventListener('click',()=>download('searches'));$('exportEvents').addEventListener('click',()=>download('events'));$('exportFeedback').addEventListener('click',()=>download('feedback'));
 function debounce(fn,ms){let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),ms)}}
+
+/* ---------- table -> cards on phones ---------- */
+function cardify(root){(root||document).querySelectorAll('table').forEach(t=>{const labels=[...t.querySelectorAll('thead th')].map(x=>x.textContent.trim());t.classList.add('cards');t.querySelectorAll('tbody tr').forEach(tr=>[...tr.children].forEach((td,i)=>td.dataset.l=labels[i]||''))})}
+/* ---------- live ---------- */
+let liveTimer=0,statTimer=0;
+function renderLive(d){$('liveOnline').textContent=fa(d.online);$('livePerMin').textContent=fa(d.perMinute);
+ const map=new Map((d.series||[]).map(x=>[x.m,Number(x.n)]));const vals=[];for(let i=29;i>=0;i--){vals.push(map.get(new Date(Date.now()-i*60000).toISOString().slice(0,16))||0)}
+ $('liveSpark').innerHTML=spark(vals,'#2bb673').replace('class="spark"','style="position:static;height:40px;width:100%"')}
+async function loadLive(){try{renderLive(await api('/api/admin/live'))}catch{}}
+function setAuto(){clearInterval(liveTimer);clearInterval(statTimer);if(state.tab!=='overview'||!$('autoRefresh').checked||document.hidden)return;liveTimer=setInterval(loadLive,15000);statTimer=setInterval(()=>loadOverview(true),60000)}
+$('autoRefresh').addEventListener('change',setAuto);document.addEventListener('visibilitychange',()=>{setAuto();if(!document.hidden&&state.tab==='overview')loadLive()});
+/* ---------- insights, funnel, health ---------- */
+function renderInsights(){const s=state.stats;if(!s)return;const list=[];const prev=s.prev||{};
+ const rate=s.downloads>=5?Math.round((s.downloadCompleted||0)/s.downloads*100):null;
+ if(rate!==null&&rate<60)list.push({k:'bad',i:'⚠️',t:'نرخ موفقیت دانلود پایین است ('+fa(rate)+'٪)',d:'از '+fa(s.downloads)+' دانلود شروع‌شده فقط '+fa(s.downloadCompleted||0)+' کامل شده است.'});
+ const byProv={};(s.failures||[]).forEach(f=>{const p=String(f.query_text).split(':')[0];(byProv[p]=byProv[p]||{n:0,why:f.query_text}).n+=Number(f.n)||0});
+ const names={aparat:'آپارات',namasha:'نماشا'};
+ Object.entries(byProv).forEach(([p,v])=>{const total=(s.providers||[]).find(x=>x.provider===p)?.n||0;if(v.n>=3&&(total===0||v.n/total>.15))list.push({k:v.n/Math.max(1,total)>.4?'bad':'warn',i:'🔌',t:'مشکل در دریافت لینک از '+(names[p]||p),d:fa(v.n)+' خطا از '+fa(total)+' بررسی · '+String(v.why).split(':').slice(1).join(':').trim()})});
+ if(prev.visitors>=20&&s.visitors<prev.visitors*.7)list.push({k:'warn',i:'📉',t:'بازدیدکنندگان '+fa(Math.round((1-s.visitors/prev.visitors)*100))+'٪ کمتر از دورهٔ قبل است',d:'ورودی‌ها و منابع ورود را بررسی کن.'});
+ if(prev.visitors>=20&&s.visitors>prev.visitors*1.2)list.push({k:'good',i:'🚀',t:'بازدیدکنندگان '+fa(Math.round((s.visitors/prev.visitors-1)*100))+'٪ بیشتر از دورهٔ قبل شد',d:'رشد خوبی داشتی.'});
+ const nf=state.fbCounts?.new||0;if(nf)list.push({k:'info',i:'💬',t:fa(nf)+' پیام جدید منتظر پاسخ است',d:'پاسخ سریع باعث اعتماد کاربران می‌شود.',go:'feedback',lab:'مشاهده پیام‌ها'});
+ const ad=state.adCfg;if(ad&&ad.enabled){if(!ad.url)list.push({k:'warn',i:'📣',t:'تبلیغ فعال است ولی لینک مقصد ندارد',d:'لینک را کامل کن.',go:'ads',lab:'ویرایش تبلیغ'});
+  if(ad.end){const left=Math.ceil((Date.parse(ad.end+'T23:59:59')-Date.now())/86400000);if(left<0)list.push({k:'warn',i:'⏰',t:'تاریخ تبلیغ گذشته است',d:'تبلیغ دیگر در سایت نمایش داده نمی‌شود.',go:'ads',lab:'ویرایش تبلیغ'});else if(left<=3)list.push({k:'info',i:'⏳',t:'تبلیغ تا '+fa(left)+' روز دیگر تمام می‌شود',d:'در صورت نیاز تاریخ پایان را تمدید کن.',go:'ads',lab:'ویرایش تبلیغ'})}}
+ else if(ad&&!ad.enabled&&ad.title)list.push({k:'info',i:'💤',t:'تبلیغ فعلی خاموش است',d:'در صورت تمایل آن را از بخش تبلیغات روشن کن.',go:'ads',lab:'بخش تبلیغات'});
+ if(!list.length)list.push({k:'good',i:'✅',t:'همه‌چیز عادی است',d:'مشکل یا هشداری برای این بازه پیدا نشد.'});
+ $('insights').innerHTML=list.map(x=>`<div class="insight ${x.k}"><span class="ii">${x.i}</span><div><b>${esc(x.t)}</b><span>${esc(x.d)}</span></div>${x.go?`<button class="btn ghost sm" data-go="${x.go}" type="button">${esc(x.lab)}</button>`:''}</div>`).join('');
+ $('insights').onclick=e=>{const b=e.target.closest('[data-go]');if(b)show(b.dataset.go)}}
+function renderFunnel(){const f=state.stats?.funnel;const el=$('funnel');if(!f||!f.visit){el.innerHTML='<div class="empty">هنوز داده‌ای نیست</div>';return}
+ const steps=[['بازدید','visit'],['جست‌وجو/مرور','searched'],['بررسی لینک','resolved'],['شروع دانلود','started'],['دانلود کامل','completed']];const top=Math.max(1,f.visit);
+ el.innerHTML='<div class="fn">'+steps.map(([l,k],i)=>{const v=f[k]||0;const p=Math.min(100,v/top*100);const drop=i?(f[steps[i-1][1]]?Math.round(v/f[steps[i-1][1]]*100):0):100;return `<div class="fn-row"><span>${l}</span><div class="fn-bar"><i style="width:${Math.max(2,p)}%"></i></div><span><b>${fa(v)}</b> <small>${i?'('+fa(Math.min(100,drop))+'٪)':''}</small></span></div>`}).join('')+'</div>'}
+function renderHealth(){const s=state.stats;const el=$('health');if(!s)return;const names={aparat:'آپارات',namasha:'نماشا'};
+ const prov=['aparat','namasha'].map(p=>{const total=(s.providers||[]).find(x=>x.provider===p)?.n||0;const fails=(s.failures||[]).filter(f=>String(f.query_text).startsWith(p+':'));const bad=fails.reduce((n,f)=>n+Number(f.n),0);return {p,total,bad,fails}});
+ el.innerHTML='<div class="health">'+prov.map(x=>{const ok=x.total?Math.max(0,Math.round((1-x.bad/x.total)*100)):null;const cls=ok===null?'gray':ok>=85?'ok':ok>=60?'warn':'bad';return `<div class="hrow"><div class="hrow-top"><b>${names[x.p]}</b><span class="pill ${cls}">${ok===null?'بدون داده':'موفقیت '+fa(ok)+'٪'}</span><span class="pill gray">${fa(x.total)} بررسی</span>${x.bad?`<span class="pill bad">${fa(x.bad)} خطا</span>`:''}</div>${x.fails.slice(0,2).map(f=>`<div class="why">${fa(f.n)}× ${esc(String(f.query_text).split(':').slice(1).join(':').trim()||f.event_type)}</div>`).join('')}</div>`}).join('')+'</div>'}
+function renderBrowse(){const names={all:'تازه‌ها',foreign:'سینمایی خارجی',iran:'سینمایی ایرانی',series:'سریال',anim:'انیمیشن',doc:'مستند',funny:'طنز',edu:'آموزشی',music:'موسیقی',kids:'کودک',sport:'ورزشی',short:'فیلم کوتاه',trailer:'تیزر و تریلر'};bars($('browseCats'),(state.stats?.browse||[]).map(x=>({name:names[x.cat]||x.cat,n:x.n})),'name','n')}
+/* ---------- audit log ---------- */
+const AUDIT_LABELS={admin_login:['ورود مدیر','ok'],admin_login_failed:['ورود ناموفق','bad'],admin_action:['اقدام مدیر','']};
+function auditText(x){const q=String(x.query_text||'');const [a,b,c]=q.split(':');const m={ads_save:'ذخیرهٔ تبلیغ ('+(b==='on'?'روشن':'خاموش')+')',purge:'پاک‌سازی آمار قدیمی‌تر از '+b+' ('+fa(c)+' رویداد)',feedback_reply:'پاسخ به پیام #'+b,feedback_delete:'حذف پیام #'+b,announcement_save:'ذخیرهٔ اعلان سراسری ('+(b==='on'?'روشن':'خاموش')+')'};return m[a]||q}
+async function loadAudit(){const el=$('auditList');el.innerHTML=skeleton(3);try{const d=await api('/api/admin/audit');el.innerHTML=d.items.length?d.items.map(x=>{const [lab,cls]=AUDIT_LABELS[x.event_type]||[x.event_type,''];return `<div class="audit-row"><span class="pill ${cls}">${lab}</span><span>${x.event_type==='admin_action'?esc(auditText(x)):esc(x.country||'')}</span><span class="t">${esc(ago(x.created_at))}</span></div>`}).join(''):'<div class="empty">هنوز فعالیتی ثبت نشده</div>'}catch(e){el.innerHTML='';toast(e.message,'err')}}
+$('auditRefresh').addEventListener('click',loadAudit);
+/* ---------- announcement ---------- */
+function annValues(){return {enabled:$('annEnabled').checked,text:$('annText').value.trim(),tone:$('annTone').value,link:$('annLink').value.trim(),linkText:$('annLinkText').value.trim()}}
+function annPreview(){const v=annValues();$('annPreview').className='ann-preview '+v.tone;$('annPreview').innerHTML=`<span>${v.tone==='warn'?'⚠️':v.tone==='success'?'🎉':'📢'}</span><span style="flex:1">${esc(v.text||'متن اعلان اینجا نمایش داده می‌شود.')}</span>${v.link?`<b>${esc(v.linkText||'مشاهده')} ↗</b>`:''}`;$('annState').innerHTML=v.enabled?'<span class="pill ok">فعال</span>':'<span class="pill gray">خاموش</span>'}
+async function loadAnnouncement(){try{const d=await api('/api/admin/announcement');$('annEnabled').checked=d.enabled;$('annText').value=d.text;$('annTone').value=d.tone;$('annLink').value=d.link;$('annLinkText').value=d.linkText;annPreview()}catch(e){toast(e.message,'err')}}
+$('annForm').addEventListener('input',annPreview);
+$('annForm').addEventListener('submit',async e=>{e.preventDefault();const b=$('annSave');b.disabled=true;try{await api('/api/admin/announcement',{method:'PUT',body:JSON.stringify(annValues())});toast('اعلان ذخیره شد ✓','ok')}catch(err){toast(err.message,'err')}b.disabled=false});
+/* ---------- command palette ---------- */
+const COMMANDS=()=>[...TABS.map(([k,l,i])=>({l:'برو به '+l,i,run:()=>show(k)})),{l:'تازه‌سازی داده‌ها',i:'↻',run:()=>show(state.tab,true)},{l:'تغییر پوسته (روشن/تاریک)',i:'🌓',run:toggleTheme},{l:'خروجی CSV جست‌وجوها',i:'⬇',run:()=>download('searches')},{l:'خروجی CSV رویدادها',i:'⬇',run:()=>download('events')},{l:'خروجی CSV پیام‌ها',i:'⬇',run:()=>download('feedback')},{l:'باز کردن سایت',i:'🌐',run:()=>window.open(apiBase||'/','_blank','noopener')},{l:'خروج از حساب',i:'⎋',run:()=>logout(false)}];
+let palSel=0,palItems=[];
+function palRender(){const q=$('palInput').value.trim();palItems=COMMANDS().filter(c=>!q||c.l.includes(q));palSel=Math.min(palSel,Math.max(0,palItems.length-1));$('palList').innerHTML=palItems.length?palItems.map((c,i)=>`<button class="pal-item ${i===palSel?'sel':''}" data-i="${i}" type="button" role="option"><span>${c.i}</span><span>${esc(c.l)}</span></button>`).join(''):'<div class="empty">دستوری پیدا نشد</div>'}
+function palOpen(){if($('app').classList.contains('hidden'))return;$('palette').classList.remove('hidden');$('palInput').value='';palSel=0;palRender();$('palInput').focus()}
+function palClose(){$('palette').classList.add('hidden')}
+function palRun(i){const c=palItems[i];if(!c)return;palClose();c.run()}
+$('palBtn').addEventListener('click',palOpen);$('palInput').addEventListener('input',()=>{palSel=0;palRender()});
+$('palList').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b)palRun(Number(b.dataset.i))});
+$('palette').addEventListener('click',e=>{if(e.target===$('palette'))palClose()});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('palette').classList.contains('hidden')?palOpen():palClose();return}
+ if($('palette').classList.contains('hidden'))return;if(e.key==='Escape'){palClose()}else if(e.key==='ArrowDown'){e.preventDefault();palSel=Math.min(palItems.length-1,palSel+1);palRender()}else if(e.key==='ArrowUp'){e.preventDefault();palSel=Math.max(0,palSel-1);palRender()}else if(e.key==='Enter'){e.preventDefault();palRun(palSel)}});
 /* ---------- theme & session ---------- */
 function applyTheme(){const t=localStorage.getItem('vp_admin_theme');if(t)document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme}
 function toggleTheme(){const dark=(document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))==='dark';localStorage.setItem('vp_admin_theme',dark?'light':'dark');applyTheme()}
