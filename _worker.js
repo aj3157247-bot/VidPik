@@ -176,72 +176,71 @@ async function scrapeAparat(id) {
   }
   return { title, urls: [...new Set(found)] };
 }
-async function resolveAparat(raw) {
-  const id = getVideoId(raw);
-  const endpoints = [
-    API_BASE + encodeURIComponent(id),
-    "https://www.aparat.com/etc/api/video/videohash/" + encodeURIComponent(id)
+const MOBILE_UA = "Mozilla/5.0 (Linux; Android 13; SM-A536B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36";
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Aparat answers some datacenter requests with 404/403 even for existing videos, so we try several endpoints and
+// browser identities before giving up, and keep a log so /api/aparat-debug can show what really happened.
+async function aparatFetchAttempts(id, log) {
+  const enc = encodeURIComponent(id);
+  const endpoints = [API_BASE + enc, "https://www.aparat.com/etc/api/video/videohash/" + enc];
+  const variants = [
+    { name: "desktop", ua: FETCH_UA, origin: true },
+    { name: "mobile", ua: MOBILE_UA, origin: false }
   ];
-  let attrs = null;
-  for (const endpoint of endpoints) {
-    try {
-      const response = await fetch(endpoint, {
-        headers: {
-          "accept": "application/json, text/plain, */*",
-          "accept-language": "fa-IR,fa;q=0.9,en;q=0.8",
-          "origin": "https://www.aparat.com",
-          "referer": "https://www.aparat.com/",
-          "user-agent": FETCH_UA
-        },
-        redirect: "follow"
-      });
-      if (!response.ok) continue;
-      const body = await response.json().catch(() => null);
-      attrs = body?.data?.attributes || body?.data || body?.attributes ||
-        body?.video?.attributes || body?.video || null;
-      if (attrs && typeof attrs === "object") {
-        // Skip responses that carry metadata but no usable media; the next endpoint may have it.
-        if (normalizeDownloads(attrs).length) break;
-      } else { attrs = null; }
-    } catch (_) {}
+  let metaOnly = null;
+  for (const variant of variants) for (const endpoint of endpoints) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const headers = { "accept": "application/json, text/plain, */*", "accept-language": "fa-IR,fa;q=0.9,en;q=0.8", "referer": "https://www.aparat.com/", "user-agent": variant.ua };
+        if (variant.origin) headers.origin = "https://www.aparat.com";
+        const response = await fetch(endpoint, { headers, redirect: "follow" });
+        if (log) log.push({ endpoint: endpoint.replace(/videohash\/.*/, "videohash/…"), agent: variant.name, status: response.status });
+        if (response.ok) {
+          const body = await response.json().catch(() => null);
+          const attrs = body?.data?.attributes || body?.data || body?.attributes || body?.video?.attributes || body?.video || null;
+          if (attrs && typeof attrs === "object") { if (normalizeDownloads(attrs).length) return attrs; metaOnly = metaOnly || attrs; }
+          break;
+        }
+        if (![403, 429, 500, 502, 503, 504].includes(response.status)) break;
+        await sleep(250);
+      } catch { if (log) log.push({ endpoint: endpoint.replace(/videohash\/.*/, "videohash/…"), agent: variant.name, error: "network" }); await sleep(200); }
+    }
   }
-  const embedUrl = "https://www.aparat.com/video/video/embed/videohash/" +
-    encodeURIComponent(id) + "/vt/frame";
-
+  return metaOnly;
+}
+async function buildAparatResult(id, attrs, allowScrape) {
+  const embedUrl = "https://www.aparat.com/video/video/embed/videohash/" + encodeURIComponent(id) + "/vt/frame";
   let downloads = attrs ? normalizeDownloads(attrs) : [];
   let scrapedTitle = "";
-  if (!downloads.length) {
+  if (!downloads.length && allowScrape) {
     const scraped = await scrapeAparat(id);
     scrapedTitle = scraped.title;
     downloads = normalizeDownloads({ sources: scraped.urls });
   }
   const expanded = await expandHls(downloads);
   downloads = sortDownloads(expanded.downloads);
-  const mediaSources = [];
-  const seenSrc = new Set();
-  for (const item of [...expanded.masters, ...downloads]) {
-    if (!seenSrc.has(item.url)) { seenSrc.add(item.url); mediaSources.push(item); }
-  }
-
+  const mediaSources = []; const seenSrc = new Set();
+  for (const item of [...expanded.masters, ...downloads]) { if (!seenSrc.has(item.url)) { seenSrc.add(item.url); mediaSources.push(item); } }
   const title = String((attrs && (attrs.title || attrs.name)) || scrapedTitle || "ویدیوی آپارات").slice(0, 300);
   const uploader = attrs ? (attrs.username || attrs.sender_name || attrs.owner?.name || attrs.uploader?.name || "") : "";
   const thumbnail = attrs ? (attrs.big_poster || attrs.small_poster || attrs.poster || attrs.thumbnail || "") : "";
   let safeThumbnail = "";
-  try {
-    const t = new URL(thumbnail);
-    if (t.protocol === "https:" && hostAllowed(t.hostname)) safeThumbnail = t.href;
-  } catch {}
-  if (!attrs && !downloads.length && await checkVideo(id) === "missing") return { missing: true };
+  try { const t = new URL(thumbnail); if (t.protocol === "https:" && hostAllowed(t.hostname)) safeThumbnail = t.href; } catch {}
+  const unverified = !attrs && !downloads.length;
   return {
-    title,
-    uploader: String(uploader).slice(0, 150),
-    thumbnail: safeThumbnail,
-    downloads,
-    mediaSources,
-    downloadAllowed: downloads.length > 0,
-    embedUrl,
-    warning: downloads.length ? "" : "پخش‌کنندهٔ رسمی در دسترس است، اما لینک دانلود مستقیم دریافت نشد."
+    title, uploader: String(uploader).slice(0, 150), thumbnail: safeThumbnail, downloads, mediaSources, downloadAllowed: downloads.length > 0, embedUrl, unverified,
+    warning: downloads.length ? "" : (unverified ? "اطلاعات این ویدیو از سرور ما دریافت نشد؛ پخش‌کنندهٔ رسمی آپارات فعال است." : "پخش‌کنندهٔ رسمی در دسترس است، اما لینک دانلود مستقیم دریافت نشد.")
   };
+}
+async function resolveAparat(raw) {
+  const id = getVideoId(raw);
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  const cacheKey = cache ? new Request("https://vidpik-cache.invalid/aparat/" + encodeURIComponent(id)) : null;
+  if (cache) { try { const hit = await cache.match(cacheKey); if (hit) return await hit.json(); } catch {} }
+  const attrs = await aparatFetchAttempts(id, null);
+  const result = await buildAparatResult(id, attrs, true);
+  if (cache && result.downloads.length) { try { await cache.put(cacheKey, new Response(JSON.stringify(result), { headers: { "content-type": "application/json", "cache-control": "max-age=600" } })); } catch {} }
+  return result;
 }
 // Returns "ok" | "missing" | "unknown". "unknown" means we could not verify, so callers must NOT hide the video.
 const GENERIC_TITLE_RE = /^\s*آپارات\s*[-–|]\s*سرویس اشتراک ویدیو\s*$/;
@@ -1439,7 +1438,8 @@ const vidpikWorker = {
       try {
         if (provider.id === "aparat") {
           const result = await resolveAparat(raw);
-          if (result.missing) return json({ error: "این ویدیو در آپارات وجود ندارد (خطای ۴۰۴)؛ ممکن است حذف شده، خصوصی شده یا لینک اشتباه باشد.", missing: true }, 404);
+          if (result.unverified) await recordEvent(env, "resolve_failed", request, { query: "aparat: اطلاعات ویدیو از سرور دریافت نشد" });
+          else if (!result.downloads.length) await recordEvent(env, "resolve_empty", request, { query: "aparat: لینک دانلود پیدا نشد" });
           return json({ ...result, provider: { id: "aparat", name: "آپارات" } });
         }
         const result = await resolveFromPage(raw, provider, env, url.origin);
@@ -1453,6 +1453,23 @@ const vidpikWorker = {
       }
     }
     // Diagnostics for non-Aparat sources: what the Worker receives and which media links it can extract.
+    if (url.pathname === "/api/aparat-normalize" && request.method === "POST") {
+      if (Number(request.headers.get("content-length") || 0) > 300000) return json({ error: "اطلاعات خیلی بزرگ است." }, 413);
+      let body; try { body = await request.json(); } catch { return json({ error: "داده‌های ارسالی معتبر نیست." }, 400); }
+      const id = String(body?.id || "");
+      if (!/^[A-Za-z0-9_-]{3,32}$/.test(id)) return json({ error: "شناسهٔ ویدیو معتبر نیست." }, 400);
+      const attrs = body?.attrs;
+      if (!attrs || typeof attrs !== "object" || JSON.stringify(attrs).length > 250000) return json({ error: "اطلاعات ویدیو معتبر نیست." }, 400);
+      const result = await buildAparatResult(id, attrs, false);
+      if (!result.downloads.length) return json({ error: "لینک قابل‌استفاده‌ای در اطلاعات پیدا نشد." }, 422);
+      return json({ ...result, provider: { id: "aparat", name: "آپارات" }, viaBrowser: true });
+    }
+    if (url.pathname === "/api/aparat-debug" && request.method === "GET") {
+      const id = String(url.searchParams.get("id") || "");
+      if (!/^[A-Za-z0-9_-]{3,32}$/.test(id)) return json({ error: "شناسهٔ ویدیو (بخش بعد از /v/) را بده: ?id=xxxx" }, 400);
+      const log = []; const attrs = await aparatFetchAttempts(id, log);
+      return json({ id, attempts: log, gotMetadata: Boolean(attrs), downloadsFound: attrs ? normalizeDownloads(attrs).length : 0, colo: request.cf?.colo || "", country: request.cf?.country || "" });
+    }
     if (url.pathname === "/api/provider-debug") {
       const raw = url.searchParams.get("url") || "";
       const provider = detectProvider(raw, env);
