@@ -169,6 +169,11 @@ tr:hover td{background:var(--panel2)}
  table.cards tr:hover td{background:transparent}
  .insight{flex-wrap:wrap}.insight .btn{margin-inline-start:0}.fn-row{grid-template-columns:78px 1fr auto}
 }
+
+.vp-promo{position:relative;display:flex;gap:12px;align-items:center;border-radius:20px;padding:14px 14px 14px 30px;color:#fff;background:linear-gradient(135deg,#4f51d8,#7a5cff 60%,#a56bff);box-shadow:0 14px 34px #5a5ce244;overflow:hidden;text-align:right}
+.vp-promo img{width:52px;height:52px;border-radius:15px;flex:0 0 52px;box-shadow:0 8px 18px #0003}
+.vp-promo .pb{flex:1;min-width:0}.vp-promo .pt{font-weight:900;font-size:14px;line-height:1.7}.vp-promo .px{font-size:11.5px;opacity:.92;line-height:1.8;margin-top:2px}
+.vp-promo .pbtn{background:#fff;color:#4a4cc8;border-radius:13px;padding:10px 16px;font-weight:900;font-size:13px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -266,6 +271,14 @@ tr:hover td{background:var(--panel2)}
     <div class="grid" style="align-content:start">
      <div class="card"><h3>پیش‌نمایش در سایت</h3><div class="preview" id="adPreview"></div><p style="color:var(--muted);font-size:12px;margin:10px 0 0">نمایش واقعی با برچسب «تبلیغ» و بدون مزاحمت برای کاربر است.</p></div>
      <div class="card"><h3>عملکرد تبلیغ <small id="adRange"></small></h3><div id="adStats"></div></div>
+     <form class="card" id="promoForm"><h3>تبلیغ اپلیکیشن VidPik <small id="promoState"></small></h3>
+      <p style="color:var(--muted);font-size:12.5px;margin:0 0 10px">کارت «نصب اپلیکیشن» که در نتایج جست‌وجو، صفحهٔ ویدیو، صفحهٔ دانلودها و بعد از شروع دانلود نشان داده می‌شود. فقط روی گوشی‌های اندرویدی (و آیفون با راهنما) دیده می‌شود و کاربر می‌تواند آن را ببندد.</p>
+      <div style="display:flex;align-items:center;gap:12px"><label class="switch"><input type="checkbox" id="promoEnabled"><span></span></label><b>نمایش تبلیغ اپلیکیشن</b></div>
+      <div class="field"><label for="promoTitle">عنوان</label><input class="input" id="promoTitle" maxlength="80" placeholder="اپلیکیشن ویدپیک را نصب کن"></div>
+      <div class="field"><label for="promoText">متن کوتاه</label><textarea class="textarea" id="promoText" maxlength="200" style="min-height:64px" placeholder="سریع‌تر و راحت‌تر؛ بدون مرورگر…"></textarea></div>
+      <div class="field"><label for="promoButton">متن دکمه</label><input class="input" id="promoButton" maxlength="24" placeholder="نصب کنید"></div>
+      <div class="vp-promo" id="promoPreview" style="margin-top:12px"></div>
+      <div style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="promoSave" type="submit">ذخیرهٔ تبلیغ اپلیکیشن</button></div></form>
      <form class="card" id="annForm"><h3>اعلان سراسری سایت <small id="annState"></small></h3>
       <p style="color:var(--muted);font-size:12.5px;margin:0 0 10px">یک نوار کوچک بالای سایت که کاربر می‌تواند ببندد؛ برای خبر نسخهٔ جدید، قطعی یا تخفیف.</p>
       <div style="display:flex;align-items:center;gap:12px"><label class="switch"><input type="checkbox" id="annEnabled"><span></span></label><b>نمایش اعلان</b></div>
@@ -392,7 +405,7 @@ async function loadAds(){try{const d=await api('/api/admin/ads');state.ad=d.home
 function renderAdStats(){const el=$('adStats');if(!el)return;const rows=(state.stats&&state.stats.adStats)||[];$('adRange').textContent=state.stats?('در '+fa(state.range)+' روز گذشته'):'';
  if(!rows.length){el.innerHTML='<div class="empty">هنوز نمایش یا کلیکی ثبت نشده است</div>';return}
  const tot=rows.reduce((a,r)=>({i:a.i+r.impressions,c:a.c+r.clicks}),{i:0,c:0});
- el.innerHTML=`<div class="grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:12px"><div><div class="sub" style="color:var(--muted);font-size:12px">نمایش</div><b style="font-size:20px">${fa(tot.i)}</b></div><div><div style="color:var(--muted);font-size:12px">کلیک</div><b style="font-size:20px">${fa(tot.c)}</b></div><div><div style="color:var(--muted);font-size:12px">نرخ کلیک</div><b style="font-size:20px">${fa(tot.i?Math.round(tot.c/tot.i*10000)/100:0)}٪</b></div></div><div class="tablewrap"><table style="min-width:360px"><thead><tr><th>جایگاه</th><th>نمایش</th><th>کلیک</th><th>نرخ</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(PLACEMENTS[r.placement]||r.placement)}</td><td>${fa(r.impressions)}</td><td>${fa(r.clicks)}</td><td>${fa(r.ctr)}٪</td></tr>`).join('')}</tbody></table></div>`}
+ el.innerHTML=`<div class="grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:12px"><div><div class="sub" style="color:var(--muted);font-size:12px">نمایش</div><b style="font-size:20px">${fa(tot.i)}</b></div><div><div style="color:var(--muted);font-size:12px">کلیک</div><b style="font-size:20px">${fa(tot.c)}</b></div><div><div style="color:var(--muted);font-size:12px">نرخ کلیک</div><b style="font-size:20px">${fa(tot.i?Math.round(tot.c/tot.i*10000)/100:0)}٪</b></div></div><div class="tablewrap"><table style="min-width:420px"><thead><tr><th>تبلیغ</th><th>جایگاه</th><th>نمایش</th><th>کلیک</th><th>نرخ</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(AD_NAMES[r.ad_id]||r.ad_id)}</td><td>${esc(PLACE_LABELS[r.placement]||r.placement)}</td><td>${fa(r.impressions)}</td><td>${fa(r.clicks)}</td><td>${fa(r.ctr)}٪</td></tr>`).join('')}</tbody></table></div>`}
 $('adForm').addEventListener('input',adPreview);
 $('adReset').addEventListener('click',()=>fillAd(state.ad));
 $('adForm').addEventListener('submit',async e=>{e.preventDefault();const v=adFormValues();if(v.enabled&&!v.url){toast('برای فعال‌کردن تبلیغ، لینک مقصد را وارد کن.','err');return}if(v.enabled&&!v.placements.length){toast('حداقل یک جایگاه را انتخاب کن.','err');return}const b=$('adSave');b.disabled=true;try{await api('/api/admin/ads',{method:'PUT',body:JSON.stringify({home:v})});state.ad=v;toast('تبلیغ ذخیره شد ✓','ok')}catch(err){toast(err.message,'err')}b.disabled=false});
@@ -410,7 +423,7 @@ function mountNav(){$('nav').innerHTML=TABS.map(([k,l,i])=>`<button data-t="${k}
  [$('nav'),$('tabbar')].forEach(n=>n.addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)show(b.dataset.t)}))}
 function show(tab,silent){state.tab=tab;document.querySelectorAll('.section').forEach(s=>s.classList.toggle('active',s.id==='s-'+tab));document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('active',b.dataset.t===tab));$('title').textContent=TITLES[tab];
  $('rangeSeg').classList.toggle('hidden',!['overview','ads'].includes(tab));if(!silent&&location.hash!=='#'+tab)history.replaceState(null,'','#'+tab);window.scrollTo({top:0});
- ({overview:loadOverview,searches:loadSearches,events:loadEvents,feedback:loadFeedback,ads:()=>{loadAds();loadAnnouncement();if(!state.stats)loadOverview()},system:()=>{loadSystem();loadAudit()}})[tab]();setAuto()}
+ ({overview:loadOverview,searches:loadSearches,events:loadEvents,feedback:loadFeedback,ads:()=>{loadAds();loadAnnouncement();loadPromo();if(!state.stats)loadOverview()},system:()=>{loadSystem();loadAudit()}})[tab]();setAuto()}
 $('rangeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;state.range=Number(b.dataset.r);document.querySelectorAll('#rangeSeg button').forEach(x=>x.classList.toggle('on',x===b));loadOverview()});
 $('refreshBtn').addEventListener('click',()=>show(state.tab,true));
 $('searchQ').addEventListener('input',debounce(()=>{state.se.q=$('searchQ').value.trim();state.se.offset=0;loadSearches()},350));
@@ -458,6 +471,14 @@ const AUDIT_LABELS={admin_login:['ورود مدیر','ok'],admin_login_failed:['
 function auditText(x){const q=String(x.query_text||'');const [a,b,c]=q.split(':');const m={ads_save:'ذخیرهٔ تبلیغ ('+(b==='on'?'روشن':'خاموش')+')',purge:'پاک‌سازی آمار قدیمی‌تر از '+b+' ('+fa(c)+' رویداد)',feedback_reply:'پاسخ به پیام #'+b,feedback_delete:'حذف پیام #'+b,announcement_save:'ذخیرهٔ اعلان سراسری ('+(b==='on'?'روشن':'خاموش')+')'};return m[a]||q}
 async function loadAudit(){const el=$('auditList');el.innerHTML=skeleton(3);try{const d=await api('/api/admin/audit');el.innerHTML=d.items.length?d.items.map(x=>{const [lab,cls]=AUDIT_LABELS[x.event_type]||[x.event_type,''];return `<div class="audit-row"><span class="pill ${cls}">${lab}</span><span>${x.event_type==='admin_action'?esc(auditText(x)):esc(x.country||'')}</span><span class="t">${esc(ago(x.created_at))}</span></div>`}).join(''):'<div class="empty">هنوز فعالیتی ثبت نشده</div>'}catch(e){el.innerHTML='';toast(e.message,'err')}}
 $('auditRefresh').addEventListener('click',loadAudit);
+
+/* ---------- app promo ---------- */
+const AD_NAMES={home:'تبلیغ اصلی',app:'اپلیکیشن VidPik'};const PLACE_LABELS={...PLACEMENTS,download_sheet:'پنجرهٔ دانلود'};
+function promoValues(){return {enabled:$('promoEnabled').checked,title:$('promoTitle').value.trim(),text:$('promoText').value.trim(),button:$('promoButton').value.trim()}}
+function promoPreview(){const v=promoValues();$('promoPreview').innerHTML=`<img src="/icons/vidpik-v3-192.png" alt=""><div class="pb"><div class="pt">${esc(v.title||'اپلیکیشن ویدپیک را نصب کن')}</div><div class="px">${esc(v.text||'سریع‌تر و راحت‌تر؛ بدون مرورگر، با یک لمس به فیلم‌ها و دانلودهایت برس.')}</div></div><span class="pbtn">${esc(v.button||'نصب کنید')}</span>`;$('promoState').innerHTML=v.enabled?'<span class="pill ok">فعال</span>':'<span class="pill gray">خاموش</span>'}
+async function loadPromo(){try{const d=await api('/api/admin/app-promo');$('promoEnabled').checked=d.enabled;$('promoTitle').value=d.title;$('promoText').value=d.text;$('promoButton').value=d.button;promoPreview()}catch(e){toast(e.message,'err')}}
+$('promoForm').addEventListener('input',promoPreview);
+$('promoForm').addEventListener('submit',async e=>{e.preventDefault();const b=$('promoSave');b.disabled=true;try{await api('/api/admin/app-promo',{method:'PUT',body:JSON.stringify(promoValues())});toast('تبلیغ اپلیکیشن ذخیره شد ✓','ok')}catch(err){toast(err.message,'err')}b.disabled=false});
 /* ---------- announcement ---------- */
 function annValues(){return {enabled:$('annEnabled').checked,text:$('annText').value.trim(),tone:$('annTone').value,link:$('annLink').value.trim(),linkText:$('annLinkText').value.trim()}}
 function annPreview(){const v=annValues();$('annPreview').className='ann-preview '+v.tone;$('annPreview').innerHTML=`<span>${v.tone==='warn'?'⚠️':v.tone==='success'?'🎉':'📢'}</span><span style="flex:1">${esc(v.text||'متن اعلان اینجا نمایش داده می‌شود.')}</span>${v.link?`<b>${esc(v.linkText||'مشاهده')} ↗</b>`:''}`;$('annState').innerHTML=v.enabled?'<span class="pill ok">فعال</span>':'<span class="pill gray">خاموش</span>'}
