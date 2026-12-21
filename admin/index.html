@@ -291,6 +291,38 @@ tr:hover td{background:var(--panel2)}
    </div>
   </section>
 
+  <!-- sponsored apps -->
+  <section class="section" id="s-sponsored">
+   <div class="grid cols2">
+    <div class="grid" style="align-content:start">
+     <div class="card"><h3>گزارش درآمد <small id="spRange"></small></h3><div id="spSummary"></div></div>
+     <div class="card"><h3>اپلیکیشن‌های تبلیغی <small><button class="btn sm" id="spNew" type="button">+ اپ جدید</button></small></h3><div id="spList"></div></div>
+    </div>
+    <form class="card" id="spForm">
+     <h3><span id="spFormTitle">اپ جدید</span> <small id="spStateTag"></small></h3>
+     <input type="hidden" id="spId">
+     <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px"><label class="switch"><input type="checkbox" id="spEnabled"><span></span></label><b>نمایش در سایت</b></div>
+     <div class="form2"><div class="field"><label for="spName">نام اپلیکیشن</label><input class="input" id="spName" maxlength="60" placeholder="مثلاً: فیلم‌یاب"></div><div class="field"><label for="spDeveloper">آگهی‌دهنده / توسعه‌دهنده</label><input class="input" id="spDeveloper" maxlength="80" placeholder="نام شخص یا شرکت"></div></div>
+     <div class="field"><label for="spContact">راه تماس با آگهی‌دهنده (فقط برای خودت)</label><input class="input" id="spContact" maxlength="120" placeholder="تلگرام، ایمیل یا شماره"></div>
+     <div class="field"><label for="spDesc">توضیح کوتاه (حداکثر ۱۶۰ حرف)</label><textarea class="textarea" id="spDesc" maxlength="160" style="min-height:64px" placeholder="یک یا دو جملهٔ جذاب دربارهٔ اپ"></textarea></div>
+     <div class="field"><label for="spIcon">آیکون اپ</label><div style="display:flex;gap:8px"><input class="input ltr" id="spIcon" dir="ltr" placeholder="https://… (اختیاری)"><label class="btn ghost sm" style="display:grid;place-items:center;white-space:nowrap;margin:0">آپلود<input type="file" id="spIconFile" accept="image/*" hidden></label></div></div>
+     <div class="field"><label for="spKind">روش نصب</label><select class="select" id="spKind"><option value="store">لینک گوگل پلی</option><option value="apk">آپلود فایل APK (بررسی‌شده توسط خودم)</option></select></div>
+     <div id="spStoreWrap"><div class="field"><label for="spStore">لینک گوگل پلی</label><input class="input ltr" id="spStore" dir="ltr" placeholder="https://play.google.com/store/apps/details?id=com.example.app"></div></div>
+     <div id="spApkWrap" class="hidden">
+      <div class="field"><label for="spApkFile">فایل APK (حداکثر <span id="spMaxMb">۵۰</span> مگابایت)</label><input class="input" id="spApkFile" type="file" accept=".apk,application/vnd.android.package-archive"><div id="spApkInfo" style="color:var(--muted);font-size:12px;margin-top:6px;line-height:1.9"></div></div>
+      <div class="field"><label for="spVersion">نسخه (اختیاری)</label><input class="input ltr" id="spVersion" dir="ltr" maxlength="30" placeholder="1.0.0"></div>
+      <label style="display:flex;gap:9px;align-items:flex-start;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;font-size:13px;line-height:1.8"><input type="checkbox" id="spReviewed" style="margin-top:5px"><span>این فایل را خودم کامل بررسی کرده‌ام و مشکلی ندارد. <small style="color:var(--muted)">تا این تیک زده نشود، دکمهٔ دانلود در سایت نمایش داده نمی‌شود. با آپلود فایل جدید، تیک خودکار برداشته می‌شود.</small></span></label>
+     </div>
+     <div class="form2"><div class="field"><label for="spButton">متن دکمه</label><input class="input" id="spButton" maxlength="30" placeholder="همین حالا نصب کنید"></div><div class="field"><label for="spPrice">قیمت هر کلیک (تومان)</label><input class="input ltr" id="spPrice" dir="ltr" type="number" min="0" step="1" placeholder="0"></div></div>
+     <div class="form2"><div class="field"><label for="spCap">سقف کلیک روزانه (۰ = نامحدود)</label><input class="input ltr" id="spCap" dir="ltr" type="number" min="0" step="1" placeholder="0"></div><div class="field"></div></div>
+     <div class="form2"><div class="field"><label for="spStartDay">شروع (اختیاری)</label><input class="input ltr" id="spStartDay" type="date" dir="ltr"></div><div class="field"><label for="spEndDay">پایان (اختیاری)</label><input class="input ltr" id="spEndDay" type="date" dir="ltr"></div></div>
+     <div class="field"><label>جاهایی که نمایش داده شود</label><div class="placements" id="spPlacements"></div></div>
+     <div class="preview" id="spPreview" style="margin-top:12px"></div>
+     <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn" id="spSave" type="submit">ذخیره</button><button class="btn ghost" id="spReset" type="button">بازگردانی</button><button class="btn danger hidden" id="spDelete" type="button">حذف اپ</button></div>
+    </form>
+   </div>
+  </section>
+
   <!-- system -->
   <section class="section" id="s-system">
    <div class="grid cols2">
@@ -314,8 +346,8 @@ tr:hover td{background:var(--panel2)}
 const $=id=>document.getElementById(id);
 const fa=n=>Number(n||0).toLocaleString('fa-IR');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const TABS=[['overview','نمای کلی','📊'],['searches','جست‌وجوها','🔎'],['events','رویدادها','🧾'],['feedback','پیام‌ها','💬'],['ads','تبلیغات','📣'],['system','سیستم','🛠']];
-const TITLES={overview:'نمای کلی',searches:'جست‌وجوهای کاربران',events:'رویدادها',feedback:'پیام‌های کاربران',ads:'مدیریت تبلیغات',system:'وضعیت سیستم'};
+const TABS=[['overview','نمای کلی','📊'],['searches','جست‌وجوها','🔎'],['events','رویدادها','🧾'],['feedback','پیام‌ها','💬'],['ads','تبلیغات','📣'],['sponsored','اپ‌های تبلیغی','🧩'],['system','سیستم','🛠']];
+const TITLES={overview:'نمای کلی',searches:'جست‌وجوهای کاربران',events:'رویدادها',feedback:'پیام‌های کاربران',ads:'مدیریت تبلیغات',sponsored:'اپ‌های تبلیغی (آگهی‌دهنده‌ها)',system:'وضعیت سیستم'};
 const EVENT_LABELS={page_view:'بازدید صفحه',search:'جست‌وجو',resolve:'بررسی لینک',download:'دانلود',download_started:'شروع دانلود',download_complete:'دانلود کامل',download_paused:'مکث دانلود',download_resumed:'ادامه دانلود',download_cancelled:'لغو دانلود',download_failed:'دانلود ناموفق',ad_impression:'نمایش تبلیغ',ad_click:'کلیک تبلیغ',apk_download:'دانلود اپلیکیشن',admin_login:'ورود مدیر',admin_login_failed:'ورود ناموفق مدیر'};
 const PLACEMENTS={start:'صفحهٔ اول',search_feed:'میان نتایج جست‌وجو',result:'زیر کیفیت‌ها',downloads:'صفحهٔ دانلودها'};
 const COLORS=['#5a5ce2','#a766ff','#2bb673','#ffab2e','#ef5b6b','#36a6e8'];
@@ -405,11 +437,62 @@ async function loadAds(){try{const d=await api('/api/admin/ads');state.ad=d.home
 function renderAdStats(){const el=$('adStats');if(!el)return;const rows=(state.stats&&state.stats.adStats)||[];$('adRange').textContent=state.stats?('در '+fa(state.range)+' روز گذشته'):'';
  if(!rows.length){el.innerHTML='<div class="empty">هنوز نمایش یا کلیکی ثبت نشده است</div>';return}
  const tot=rows.reduce((a,r)=>({i:a.i+r.impressions,c:a.c+r.clicks}),{i:0,c:0});
- el.innerHTML=`<div class="grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:12px"><div><div class="sub" style="color:var(--muted);font-size:12px">نمایش</div><b style="font-size:20px">${fa(tot.i)}</b></div><div><div style="color:var(--muted);font-size:12px">کلیک</div><b style="font-size:20px">${fa(tot.c)}</b></div><div><div style="color:var(--muted);font-size:12px">نرخ کلیک</div><b style="font-size:20px">${fa(tot.i?Math.round(tot.c/tot.i*10000)/100:0)}٪</b></div></div><div class="tablewrap"><table style="min-width:420px"><thead><tr><th>تبلیغ</th><th>جایگاه</th><th>نمایش</th><th>کلیک</th><th>نرخ</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(AD_NAMES[r.ad_id]||r.ad_id)}</td><td>${esc(PLACE_LABELS[r.placement]||r.placement)}</td><td>${fa(r.impressions)}</td><td>${fa(r.clicks)}</td><td>${fa(r.ctr)}٪</td></tr>`).join('')}</tbody></table></div>`}
+ el.innerHTML=`<div class="grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:12px"><div><div class="sub" style="color:var(--muted);font-size:12px">نمایش</div><b style="font-size:20px">${fa(tot.i)}</b></div><div><div style="color:var(--muted);font-size:12px">کلیک</div><b style="font-size:20px">${fa(tot.c)}</b></div><div><div style="color:var(--muted);font-size:12px">نرخ کلیک</div><b style="font-size:20px">${fa(tot.i?Math.round(tot.c/tot.i*10000)/100:0)}٪</b></div></div><div class="tablewrap"><table style="min-width:420px"><thead><tr><th>تبلیغ</th><th>جایگاه</th><th>نمایش</th><th>کلیک</th><th>نرخ</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(AD_NAMES[r.ad_id]||spAdName(r.ad_id))}</td><td>${esc(PLACE_LABELS[r.placement]||r.placement)}</td><td>${fa(r.impressions)}</td><td>${fa(r.clicks)}</td><td>${fa(r.ctr)}٪</td></tr>`).join('')}</tbody></table></div>`}
 $('adForm').addEventListener('input',adPreview);
 $('adReset').addEventListener('click',()=>fillAd(state.ad));
 $('adForm').addEventListener('submit',async e=>{e.preventDefault();const v=adFormValues();if(v.enabled&&!v.url){toast('برای فعال‌کردن تبلیغ، لینک مقصد را وارد کن.','err');return}if(v.enabled&&!v.placements.length){toast('حداقل یک جایگاه را انتخاب کن.','err');return}const b=$('adSave');b.disabled=true;try{await api('/api/admin/ads',{method:'PUT',body:JSON.stringify({home:v})});state.ad=v;toast('تبلیغ ذخیره شد ✓','ok')}catch(err){toast(err.message,'err')}b.disabled=false});
 $('adFile').addEventListener('change',async()=>{const f=$('adFile').files[0];if(!f)return;const fd=new FormData();fd.append('file',f);toast('در حال آپلود…');try{const d=await api('/api/admin/upload-image',{method:'POST',body:fd});$('adImage').value=d.url;adPreview();toast('تصویر آپلود شد ✓','ok')}catch(err){toast(err.message,'err')}$('adFile').value=''});
+/* ---------- sponsored apps ---------- */
+const spState={items:[],r2:true,maxMb:50,init:false};
+const spToday=()=>new Date().toISOString().slice(0,10);
+function spAdName(id){const m=/^sp:(\d+)$/.exec(String(id||''));if(!m)return id;const it=spState.items.find(x=>String(x.id)===m[1]);return it?('اپ: '+it.name):('اپ تبلیغی #'+m[1])}
+function spStatus(it){const t=spToday();if(!Number(it.enabled))return['متوقف','gray'];
+ if(it.kind==='apk'){if(!it.has_apk)return['فایل APK آپلود نشده','warn'];if(!Number(it.reviewed))return['منتظر تأیید بررسی','warn']}else if(!it.store_url)return['لینک گوگل پلی ندارد','warn'];
+ if(it.end_day&&it.end_day<t)return['تمام شده','gray'];if(it.start_day&&it.start_day>t)return['زمان‌بندی‌شده','warn'];return['فعال','ok']}
+function spPayload(it){let pl=[];try{pl=JSON.parse(it.placements)}catch{}return{id:it.id,name:it.name,developer:it.developer,contact:it.contact,description:it.description,icon_url:it.icon_url,kind:it.kind,store_url:it.store_url,version:it.version,reviewed:!!Number(it.reviewed),button_text:it.button_text,price_per_click:it.price_per_click,daily_click_cap:it.daily_click_cap,start_day:it.start_day,end_day:it.end_day,enabled:!!Number(it.enabled),placements:pl}}
+function spVals(){return{id:Number($('spId').value)||0,name:$('spName').value.trim(),developer:$('spDeveloper').value.trim(),contact:$('spContact').value.trim(),description:$('spDesc').value.trim(),icon_url:$('spIcon').value.trim(),kind:$('spKind').value,store_url:$('spStore').value.trim(),version:$('spVersion').value.trim(),reviewed:$('spReviewed').checked&&!$('spReviewed').disabled,button_text:$('spButton').value.trim(),price_per_click:Number($('spPrice').value)||0,daily_click_cap:Number($('spCap').value)||0,start_day:$('spStartDay').value,end_day:$('spEndDay').value,enabled:$('spEnabled').checked,placements:[...document.querySelectorAll('#spPlacements input:checked')].map(i=>i.value)}}
+function spKindUi(){const apk=$('spKind').value==='apk';$('spStoreWrap').classList.toggle('hidden',apk);$('spApkWrap').classList.toggle('hidden',!apk)}
+function spPreview(){const v=spVals();const media=v.icon_url&&/^https?:\/\//.test(v.icon_url)?`<img src="${esc(v.icon_url)}" alt="" onerror="this.remove()">`:esc((v.name||'؟').charAt(0));
+ $('spPreview').innerHTML=`<div class="pm" style="width:52px;height:52px;flex:0 0 52px">${media}</div><div class="pb"><span class="tag">تبلیغ</span><strong>${esc(v.name||'نام اپلیکیشن')}</strong><p>${esc((v.description||'توضیح کوتاه اپ اینجا نمایش داده می‌شود.').slice(0,110))}</p></div><span class="cta">${esc(v.button_text||'همین حالا نصب کنید')}</span>`;
+ const cur=spState.items.find(x=>x.id===v.id);const st=cur?spStatus({...cur,...v,enabled:v.enabled?1:0,reviewed:v.reviewed?1:0}):null;$('spStateTag').innerHTML=st?`<span class="pill ${st[1]}">${st[0]}</span>`:''}
+function spFill(it){const v=it?spPayload(it):{id:0,name:'',developer:'',contact:'',description:'',icon_url:'',kind:'store',store_url:'',version:'',reviewed:false,button_text:'',price_per_click:0,daily_click_cap:0,start_day:'',end_day:'',enabled:false,placements:Object.keys(PLACEMENTS)};
+ $('spId').value=v.id||'';$('spFormTitle').textContent=it?('ویرایش: '+it.name):'اپ جدید';$('spEnabled').checked=v.enabled;$('spName').value=v.name;$('spDeveloper').value=v.developer;$('spContact').value=v.contact;$('spDesc').value=v.description;$('spIcon').value=v.icon_url;$('spKind').value=v.kind;$('spStore').value=v.store_url;$('spVersion').value=v.version;
+ $('spReviewed').checked=v.reviewed;$('spReviewed').disabled=false;$('spButton').value=v.button_text;$('spPrice').value=v.price_per_click||'';$('spCap').value=v.daily_click_cap||'';$('spStartDay').value=v.start_day;$('spEndDay').value=v.end_day;$('spApkFile').value='';
+ const pl=v.placements&&v.placements.length?v.placements:Object.keys(PLACEMENTS);$('spPlacements').innerHTML=Object.entries(PLACEMENTS).map(([k,l])=>`<label><input type="checkbox" value="${k}" ${pl.includes(k)?'checked':''}> ${l}</label>`).join('');
+ $('spDelete').classList.toggle('hidden',!it);$('spMaxMb').textContent=fa(spState.maxMb);
+ let info=it&&it.has_apk?`فایل فعلی: <b style="color:var(--text)">${fa(Math.round(it.apk_size/1048576*10)/10)}</b> مگابایت · آپلود: ${esc(new Date(it.apk_uploaded_at).toLocaleDateString('fa-IR'))}<br>SHA-256: <span class="ltr" dir="ltr" style="word-break:break-all;user-select:all">${esc(it.apk_sha256)}</span>`:'هنوز فایلی آپلود نشده است.';
+ if(!spState.r2)info+='<br><b style="color:var(--bad)">باکت R2 با نام VIDPIK_MEDIA وصل نیست؛ آپلود APK کار نمی‌کند.</b>';$('spApkInfo').innerHTML=info;spKindUi();spPreview()}
+async function loadSponsored(){try{const d=await api('/api/admin/sponsored?range='+state.range);spState.items=d.items||[];spState.r2=!!d.r2;spState.maxMb=d.maxApkMb||50;spState.range=d.range;renderSpSummary();renderSpList();
+ if(!spState.init){spState.init=true;spFill(null)}else{const cur=Number($('spId').value);const it=cur&&spState.items.find(x=>x.id===cur);if(it)spFillInfoOnly(it)}}catch(e){toast(e.message,'err')}}
+function spFillInfoOnly(it){let info=it.has_apk?`فایل فعلی: <b style="color:var(--text)">${fa(Math.round(it.apk_size/1048576*10)/10)}</b> مگابایت · آپلود: ${esc(new Date(it.apk_uploaded_at).toLocaleDateString('fa-IR'))}<br>SHA-256: <span class="ltr" dir="ltr" style="word-break:break-all;user-select:all">${esc(it.apk_sha256)}</span>`:'هنوز فایلی آپلود نشده است.';if(!spState.r2)info+='<br><b style="color:var(--bad)">باکت R2 با نام VIDPIK_MEDIA وصل نیست.</b>';$('spApkInfo').innerHTML=info}
+function renderSpSummary(){const items=spState.items;$('spRange').textContent='در '+fa(spState.range)+' روز گذشته';
+ if(!items.length){$('spSummary').innerHTML='<div class="empty">هنوز اپی اضافه نشده است</div>';return}
+ const tot=items.reduce((a,x)=>({i:a.i+x.impressions,c:a.c+x.clicks,m:a.m+x.amount}),{i:0,c:0,m:0});const by={};items.forEach(x=>{const k=x.developer||x.name;(by[k]=by[k]||{c:0,m:0,i:0});by[k].c+=x.clicks;by[k].m+=x.amount;by[k].i+=x.impressions});
+ const rows=Object.entries(by).filter(([,v])=>v.c||v.i).sort((a,b)=>b[1].m-a[1].m);
+ $('spSummary').innerHTML=`<div class="grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:12px"><div><div style="color:var(--muted);font-size:12px">نمایش</div><b style="font-size:20px">${fa(tot.i)}</b></div><div><div style="color:var(--muted);font-size:12px">کلیک</div><b style="font-size:20px">${fa(tot.c)}</b></div><div><div style="color:var(--muted);font-size:12px">درآمد (تومان)</div><b style="font-size:20px">${fa(tot.m)}</b></div></div>`+(rows.length?`<div class="tablewrap"><table style="min-width:340px"><thead><tr><th>آگهی‌دهنده</th><th>نمایش</th><th>کلیک</th><th>مبلغ قابل دریافت (تومان)</th></tr></thead><tbody>${rows.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${fa(v.i)}</td><td>${fa(v.c)}</td><td><b>${fa(v.m)}</b></td></tr>`).join('')}</tbody></table></div><p style="color:var(--muted);font-size:12px;margin:10px 0 0">مبلغ = تعداد کلیک × قیمت هر کلیک فعلی هر اپ. کلیک تکراری یک نفر روی یک اپ در ۳۰ دقیقه یک‌بار حساب می‌شود.</p>`:'<div class="empty">در این بازه نمایش یا کلیکی ثبت نشده است</div>')}
+function renderSpList(){const items=spState.items;if(!items.length){$('spList').innerHTML='<div class="empty">اولین اپ را از فرم کنار اضافه کن</div>';return}
+ $('spList').innerHTML=`<div class="tablewrap"><table style="min-width:600px"><thead><tr><th>اپ</th><th>نوع</th><th>وضعیت</th><th>نمایش</th><th>کلیک</th><th>مبلغ</th><th></th></tr></thead><tbody>${items.map(x=>{const st=spStatus(x);return `<tr><td><b>${esc(x.name)}</b><div style="color:var(--muted);font-size:11.5px">${esc(x.developer||'')}</div></td><td>${x.kind==='apk'?'APK':'گوگل پلی'}</td><td><span class="pill ${st[1]}">${st[0]}</span></td><td>${fa(x.impressions)}</td><td>${fa(x.clicks)}</td><td>${fa(x.amount)}</td><td style="white-space:nowrap"><button class="btn ghost sm" data-a="edit" data-id="${x.id}" type="button">ویرایش</button> <button class="btn ghost sm" data-a="toggle" data-id="${x.id}" type="button">${Number(x.enabled)?'توقف':'فعال‌سازی'}</button></td></tr>`}).join('')}</tbody></table></div>`}
+async function spUpload(id,file){const res=await fetch(apiBase+'/api/admin/sponsored/apk?id='+id,{method:'PUT',headers:{authorization:'Bearer '+state.token,'content-type':'application/octet-stream'},body:file});if(res.status===401){logout(true);throw new Error('نشست تمام شد؛ دوباره وارد شو.')}let d={};try{d=await res.json()}catch{}if(!res.ok)throw new Error(d.error||'آپلود فایل ناموفق بود.');return d}
+$('spList').addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const it=spState.items.find(x=>x.id===Number(b.dataset.id));if(!it)return;
+ if(b.dataset.a==='edit'){spFill(it);$('spForm').scrollIntoView({behavior:'smooth',block:'start'});return}
+ if(b.dataset.a==='toggle'){const v=spPayload(it);v.enabled=!v.enabled;try{await api('/api/admin/sponsored',{method:'POST',body:JSON.stringify(v)});toast(v.enabled?'فعال شد ✓':'متوقف شد','ok');await loadSponsored()}catch(err){toast(err.message,'err')}}});
+$('spNew').addEventListener('click',()=>{spFill(null);$('spForm').scrollIntoView({behavior:'smooth',block:'start'})});
+$('spForm').addEventListener('input',spPreview);
+$('spKind').addEventListener('change',()=>{spKindUi();spPreview()});
+$('spReset').addEventListener('click',()=>{const cur=Number($('spId').value);spFill(cur?spState.items.find(x=>x.id===cur)||null:null)});
+$('spApkFile').addEventListener('change',()=>{const f=$('spApkFile').files[0];const r=$('spReviewed');if(!f){r.disabled=false;return}
+ if(f.size>spState.maxMb*1048576){toast('حجم فایل بیشتر از '+fa(spState.maxMb)+' مگابایت است.','err');$('spApkFile').value='';return}
+ r.checked=false;r.disabled=true;toast('بعد از ذخیره و آپلود، فایل را بررسی کن و تیک تأیید را بزن.')});
+$('spIconFile').addEventListener('change',async()=>{const f=$('spIconFile').files[0];if(!f)return;const fd=new FormData();fd.append('file',f);toast('در حال آپلود…');try{const d=await api('/api/admin/upload-image',{method:'POST',body:fd});$('spIcon').value=d.url;spPreview();toast('آیکون آپلود شد ✓','ok')}catch(err){toast(err.message,'err')}$('spIconFile').value=''});
+$('spForm').addEventListener('submit',async e=>{e.preventDefault();const v=spVals();if(!v.name){toast('نام اپلیکیشن را وارد کن.','err');return}
+ const f=v.kind==='apk'?$('spApkFile').files[0]:null;if(v.enabled&&v.kind==='store'&&!v.store_url){toast('برای فعال‌کردن، لینک گوگل پلی را وارد کن.','err');return}
+ if(f&&!spState.r2){toast('برای آپلود APK باید باکت R2 وصل باشد.','err');return}
+ if(v.enabled&&v.kind==='apk'&&!f&&!v.reviewed){toast('برای فعال‌شدن APK، فایل را آپلود و بررسی کن و تیک تأیید را بزن.','err')}
+ const b=$('spSave');b.disabled=true;try{const d=await api('/api/admin/sponsored',{method:'POST',body:JSON.stringify(v)});const id=d.id||v.id;let msg='ذخیره شد ✓';
+  if(f){toast('در حال آپلود فایل APK…');const u=await spUpload(id,f);msg='فایل آپلود شد؛ SHA-256 را ببین، بررسی کن، تیک تأیید را بزن و دوباره ذخیره کن.'}
+  toast(msg,'ok');await loadSponsored();const it=spState.items.find(x=>x.id===id);if(it)spFill(it)}catch(err){toast(err.message,'err')}b.disabled=false});
+$('spDelete').addEventListener('click',async()=>{const id=Number($('spId').value);const it=spState.items.find(x=>x.id===id);if(!it)return;if(!(await confirmBox('حذف اپلیکیشن','«'+it.name+'» و فایل APK آن (در صورت وجود) برای همیشه حذف می‌شود. آمار گذشته در رویدادها می‌ماند.','حذف کن',true)))return;
+ try{await api('/api/admin/sponsored/delete',{method:'POST',body:JSON.stringify({id})});toast('حذف شد','ok');spFill(null);await loadSponsored()}catch(err){toast(err.message,'err')}});
 /* ---------- system ---------- */
 const CHECK_LABELS={db:'پایگاه داده D1',schema:'ساختار جدول‌ها',password:'رمز مدیر',secret:'کلید امضا',r2:'ذخیره‌سازی تصویر (R2)',search_api:'جست‌وجوی گوگل',apk:'فایل اپلیکیشن (APK)',extra_sites:'سایت‌های اضافه',aparat:'اتصال به آپارات',namasha:'اتصال به نماشا'};
 async function loadSystem(){$('checks').innerHTML=skeleton(5);try{const d=await api('/api/admin/system');$('checks').innerHTML=d.checks.map(c=>`<div class="check"><i class="dot ${c.level}"></i><div><b>${esc(CHECK_LABELS[c.key]||c.key)}</b><span>${esc(c.detail)}</span></div></div>`).join('');
@@ -422,9 +505,9 @@ function mountNav(){$('nav').innerHTML=TABS.map(([k,l,i])=>`<button data-t="${k}
  $('tabbar').innerHTML=TABS.map(([k,l,i])=>`<button data-t="${k}" type="button"><span class="ic">${i}</span>${l}${k==='feedback'?'<span class="badge hidden" data-badge="feedback"></span>':''}</button>`).join('');
  [$('nav'),$('tabbar')].forEach(n=>n.addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)show(b.dataset.t)}))}
 function show(tab,silent){state.tab=tab;document.querySelectorAll('.section').forEach(s=>s.classList.toggle('active',s.id==='s-'+tab));document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('active',b.dataset.t===tab));$('title').textContent=TITLES[tab];
- $('rangeSeg').classList.toggle('hidden',!['overview','ads'].includes(tab));if(!silent&&location.hash!=='#'+tab)history.replaceState(null,'','#'+tab);window.scrollTo({top:0});
- ({overview:loadOverview,searches:loadSearches,events:loadEvents,feedback:loadFeedback,ads:()=>{loadAds();loadAnnouncement();loadPromo();if(!state.stats)loadOverview()},system:()=>{loadSystem();loadAudit()}})[tab]();setAuto()}
-$('rangeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;state.range=Number(b.dataset.r);document.querySelectorAll('#rangeSeg button').forEach(x=>x.classList.toggle('on',x===b));loadOverview()});
+ $('rangeSeg').classList.toggle('hidden',!['overview','ads','sponsored'].includes(tab));if(!silent&&location.hash!=='#'+tab)history.replaceState(null,'','#'+tab);window.scrollTo({top:0});
+ ({overview:loadOverview,searches:loadSearches,events:loadEvents,feedback:loadFeedback,ads:()=>{loadAds();loadAnnouncement();loadPromo();if(!state.stats)loadOverview()},sponsored:loadSponsored,system:()=>{loadSystem();loadAudit()}})[tab]();setAuto()}
+$('rangeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;state.range=Number(b.dataset.r);document.querySelectorAll('#rangeSeg button').forEach(x=>x.classList.toggle('on',x===b));if(state.tab==='sponsored')loadSponsored();else loadOverview()});
 $('refreshBtn').addEventListener('click',()=>show(state.tab,true));
 $('searchQ').addEventListener('input',debounce(()=>{state.se.q=$('searchQ').value.trim();state.se.offset=0;loadSearches()},350));
 $('eventQ').addEventListener('input',debounce(()=>{state.ev.q=$('eventQ').value.trim();state.ev.offset=0;loadEvents()},350));
@@ -468,7 +551,7 @@ function renderHealth(){const s=state.stats;const el=$('health');if(!s)return;co
 function renderBrowse(){const names={all:'تازه‌ها',foreign:'سینمایی خارجی',iran:'سینمایی ایرانی',series:'سریال',anim:'انیمیشن',doc:'مستند',funny:'طنز',edu:'آموزشی',music:'موسیقی',kids:'کودک',sport:'ورزشی',short:'فیلم کوتاه',trailer:'تیزر و تریلر'};bars($('browseCats'),(state.stats?.browse||[]).map(x=>({name:names[x.cat]||x.cat,n:x.n})),'name','n')}
 /* ---------- audit log ---------- */
 const AUDIT_LABELS={admin_login:['ورود مدیر','ok'],admin_login_failed:['ورود ناموفق','bad'],admin_action:['اقدام مدیر','']};
-function auditText(x){const q=String(x.query_text||'');const [a,b,c]=q.split(':');const m={ads_save:'ذخیرهٔ تبلیغ ('+(b==='on'?'روشن':'خاموش')+')',purge:'پاک‌سازی آمار قدیمی‌تر از '+b+' ('+fa(c)+' رویداد)',feedback_reply:'پاسخ به پیام #'+b,feedback_delete:'حذف پیام #'+b,announcement_save:'ذخیرهٔ اعلان سراسری ('+(b==='on'?'روشن':'خاموش')+')'};return m[a]||q}
+function auditText(x){const q=String(x.query_text||'');const [a,b,c]=q.split(':');const m={ads_save:'ذخیرهٔ تبلیغ ('+(b==='on'?'روشن':'خاموش')+')',purge:'پاک‌سازی آمار قدیمی‌تر از '+b+' ('+fa(c)+' رویداد)',feedback_reply:'پاسخ به پیام #'+b,feedback_delete:'حذف پیام #'+b,announcement_save:'ذخیرهٔ اعلان سراسری ('+(b==='on'?'روشن':'خاموش')+')',sponsored_save:'ذخیرهٔ اپ تبلیغی #'+b+' ('+(c==='on'?'روشن':'خاموش')+')',sponsored_delete:'حذف اپ تبلیغی #'+b,sponsored_apk:'آپلود APK برای اپ تبلیغی #'+b+' ('+fa(Math.round((Number(c)||0)/1048576*10)/10)+' مگابایت)'};return m[a]||q}
 async function loadAudit(){const el=$('auditList');el.innerHTML=skeleton(3);try{const d=await api('/api/admin/audit');el.innerHTML=d.items.length?d.items.map(x=>{const [lab,cls]=AUDIT_LABELS[x.event_type]||[x.event_type,''];return `<div class="audit-row"><span class="pill ${cls}">${lab}</span><span>${x.event_type==='admin_action'?esc(auditText(x)):esc(x.country||'')}</span><span class="t">${esc(ago(x.created_at))}</span></div>`}).join(''):'<div class="empty">هنوز فعالیتی ثبت نشده</div>'}catch(e){el.innerHTML='';toast(e.message,'err')}}
 $('auditRefresh').addEventListener('click',loadAudit);
 
