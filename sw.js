@@ -36,7 +36,8 @@ self.addEventListener("fetch", event => {
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/download/") ||
     url.pathname.startsWith("/app/") ||
-    url.pathname.startsWith("/go/")
+    url.pathname.startsWith("/go/") ||
+    url.pathname.startsWith("/sponsored/")
   ) {
     return;
   }

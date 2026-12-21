@@ -438,6 +438,21 @@ function spHasBytes(u8, text) {
   }
   return false;
 }
+function spCheckApk(u8) {
+  if (!(u8[0] === 0x50 && u8[1] === 0x4b && u8[2] === 0x03 && u8[3] === 0x04)) return "این فایل APK معتبر نیست (ساختار ZIP ندارد).";
+  if (!spHasBytes(u8.subarray(Math.max(0, u8.length - 3000000)), "AndroidManifest.xml")) return "این فایل شبیه APK اندروید نیست (AndroidManifest.xml پیدا نشد).";
+  return "";
+}
+const SP_ASSET_MAX = 25 * 1024 * 1024;
+const SP_ASSET_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,78}\.apk$/i;
+async function spAssetFetch(env, origin, file) {
+  if (!env.ASSETS) return null;
+  try {
+    const r = await env.ASSETS.fetch(new Request(origin + "/sponsored/" + encodeURIComponent(file)));
+    if (!r.ok || /text\/html/i.test(r.headers.get("content-type") || "")) return null;   // Pages answers unknown paths with index.html
+    return r;
+  } catch { return null; }
+}
 async function spActiveRows(db, onlyId) {
   const today = new Date().toISOString().slice(0, 10);
   const r = onlyId ? await db.prepare("SELECT * FROM sponsored_apps WHERE id=? AND enabled=1").bind(onlyId).all() : await db.prepare("SELECT * FROM sponsored_apps WHERE enabled=1 ORDER BY id DESC").all();
@@ -489,10 +504,17 @@ async function sponsoredGo(request, env, url, id) {
   }
   const base = { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "x-content-type-options": "nosniff" };
   if (r.kind === "store") return new Response(null, { status: 302, headers: { ...base, location: r.store_url, "referrer-policy": "no-referrer" } });
+  const isAsset = String(r.apk_key).startsWith("asset:");
   const bucket = env.VIDPIK_MEDIA;
-  if (!bucket) return new Response("فضای ذخیره‌سازی فایل در دسترس نیست.", { status: 503, headers: { ...base, "content-type": "text/plain; charset=utf-8" } });
+  if (!isAsset && !bucket) return new Response("فضای ذخیره‌سازی فایل در دسترس نیست.", { status: 503, headers: { ...base, "content-type": "text/plain; charset=utf-8" } });
   const fname = ((String(r.name).replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40)) || ("app-" + r.id)) + ".apk";
   const headers = { ...base, "content-type": "application/vnd.android.package-archive", "content-disposition": 'attachment; filename="' + fname + '"' };
+  if (isAsset) {
+    const ar = await spAssetFetch(env, url.origin, String(r.apk_key).slice(6));
+    if (!ar) return new Response("فایل نصبی پیدا نشد.", { status: 404, headers: { ...base, "content-type": "text/plain; charset=utf-8" } });
+    const len = ar.headers.get("content-length") || String(r.apk_size || "");
+    return new Response(isGet ? ar.body : null, { status: 200, headers: len ? { ...headers, "content-length": len } : headers });
+  }
   if (!isGet) { const head = await bucket.head(r.apk_key); if (!head) return new Response(null, { status: 404, headers: base }); return new Response(null, { status: 200, headers: { ...headers, "content-length": String(head.size) } }); }
   const obj = await bucket.get(r.apk_key);
   if (!obj) return new Response("فایل نصبی پیدا نشد.", { status: 404, headers: { ...base, "content-type": "text/plain; charset=utf-8" } });
@@ -733,7 +755,7 @@ async function adminApi(request, env, url) {
       const rows = (await db.prepare("SELECT * FROM sponsored_apps ORDER BY id DESC").all()).results || [];
       const st = await db.prepare("SELECT query_text q, SUM(event_type='ad_impression') i, SUM(event_type='ad_click') c FROM analytics_events WHERE event_type IN ('ad_impression','ad_click') AND query_text LIKE 'sp:%' AND created_at>=? GROUP BY query_text").bind(since).all();
       const map = {}; for (const x of st.results || []) map[String(x.q)] = x;
-      const items = rows.map(r => { const { apk_key, ...rest } = r; const x = map["sp:" + r.id] || {}; const i = x.i || 0, c = x.c || 0; return { ...rest, has_apk: !!apk_key, impressions: i, clicks: c, ctr: i ? Math.round(c / i * 10000) / 100 : 0, amount: c * (r.price_per_click || 0) }; });
+      const items = rows.map(r => { const { apk_key, ...rest } = r; const x = map["sp:" + r.id] || {}; const i = x.i || 0, c = x.c || 0; return { ...rest, has_apk: !!apk_key, apk_key_name: String(apk_key || "").startsWith("asset:") ? String(apk_key).slice(6) : "", impressions: i, clicks: c, ctr: i ? Math.round(c / i * 10000) / 100 : 0, amount: c * (r.price_per_click || 0) }; });
       return json({ items, range, r2: Boolean(env.VIDPIK_MEDIA), maxApkMb: SP_APK_MAX / 1048576 });
     }
     if (path === "/api/admin/sponsored" && method === "POST") {
@@ -759,7 +781,7 @@ async function adminApi(request, env, url) {
       const id = Number(body.id) || 0;
       const row = await db.prepare("SELECT id,apk_key FROM sponsored_apps WHERE id=?").bind(id).first();
       if (!row) return json({ error: "این اپلیکیشن پیدا نشد." }, 404);
-      if (row.apk_key && env.VIDPIK_MEDIA) { try { await env.VIDPIK_MEDIA.delete(row.apk_key); } catch {} }
+      if (row.apk_key && !row.apk_key.startsWith("asset:") && env.VIDPIK_MEDIA) { try { await env.VIDPIK_MEDIA.delete(row.apk_key); } catch {} }
       await db.prepare("DELETE FROM sponsored_apps WHERE id=?").bind(id).run();
       spCache.at = 0;
       await audit("sponsored_delete:" + id);
@@ -776,16 +798,36 @@ async function adminApi(request, env, url) {
       const buf = await request.arrayBuffer();
       if (!buf.byteLength) return json({ error: "فایلی دریافت نشد." }, 400);
       if (buf.byteLength > SP_APK_MAX) return json({ error: "حجم فایل بیشتر از " + (SP_APK_MAX / 1048576) + " مگابایت است." }, 413);
-      const u8 = new Uint8Array(buf);
-      if (!(u8[0] === 0x50 && u8[1] === 0x4b && u8[2] === 0x03 && u8[3] === 0x04)) return json({ error: "این فایل APK معتبر نیست (ساختار ZIP ندارد)." }, 400);
-      if (!spHasBytes(u8.subarray(Math.max(0, u8.length - 3000000)), "AndroidManifest.xml")) return json({ error: "این فایل شبیه APK اندروید نیست (AndroidManifest.xml پیدا نشد)." }, 400);
+      const apkErr = spCheckApk(new Uint8Array(buf));
+      if (apkErr) return json({ error: apkErr }, 400);
       const digest = await crypto.subtle.digest("SHA-256", buf);
       const sha = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
       const key = "sponsored/" + id + "-" + Date.now() + ".apk";
       await bucket.put(key, buf, { httpMetadata: { contentType: "application/vnd.android.package-archive" } });
-      if (row.apk_key) { try { await bucket.delete(row.apk_key); } catch {} }
+      if (row.apk_key && !row.apk_key.startsWith("asset:")) { try { await bucket.delete(row.apk_key); } catch {} }
       const now = new Date().toISOString();
       await db.prepare("UPDATE sponsored_apps SET apk_key=?,apk_size=?,apk_sha256=?,apk_uploaded_at=?,reviewed=0,updated_at=? WHERE id=?").bind(key, buf.byteLength, sha, now, now, id).run();
+      spCache.at = 0;
+      await audit("sponsored_apk:" + id + ":" + buf.byteLength);
+      return json({ ok: true, size: buf.byteLength, sha256: sha });
+    }
+    if (path === "/api/admin/sponsored/apk-asset" && method === "POST") {
+      let body = {}; try { body = await request.json(); } catch {}
+      const id = Number(body.id) || 0, file = String(body.file || "").trim();
+      if (!SP_ASSET_NAME.test(file)) return json({ error: "نام فایل باید فقط حروف انگلیسی، عدد، نقطه و خط‌تیره باشد و به .apk ختم شود؛ مثل myapp.apk" }, 400);
+      const row = await db.prepare("SELECT id,apk_key FROM sponsored_apps WHERE id=?").bind(id).first();
+      if (!row) return json({ error: "اول اپلیکیشن را ذخیره کن." }, 404);
+      const r = await spAssetFetch(env, url.origin, file);
+      if (!r) return json({ error: "فایل پیدا نشد. مطمئن شو فایل را داخل پوشهٔ sponsored در GitHub گذاشته‌ای و بعد از آن Deploy تمام شده است." }, 404);
+      const buf = await r.arrayBuffer();
+      if (!buf.byteLength || buf.byteLength > SP_ASSET_MAX) return json({ error: "حجم فایل باید کمتر از ۲۵ مگابایت باشد." }, 413);
+      const apkErr = spCheckApk(new Uint8Array(buf));
+      if (apkErr) return json({ error: apkErr }, 400);
+      const digest = await crypto.subtle.digest("SHA-256", buf);
+      const sha = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
+      if (row.apk_key && !row.apk_key.startsWith("asset:") && env.VIDPIK_MEDIA) { try { await env.VIDPIK_MEDIA.delete(row.apk_key); } catch {} }
+      const now = new Date().toISOString();
+      await db.prepare("UPDATE sponsored_apps SET apk_key=?,apk_size=?,apk_sha256=?,apk_uploaded_at=?,reviewed=0,updated_at=? WHERE id=?").bind("asset:" + file, buf.byteLength, sha, now, now, id).run();
       spCache.at = 0;
       await audit("sponsored_apk:" + id + ":" + buf.byteLength);
       return json({ ok: true, size: buf.byteLength, sha256: sha });
@@ -1320,6 +1362,7 @@ const vidpikWorker = {
       return json({ announcement: ann });
     }
     if (url.pathname === "/api/app-info" && request.method === "GET") { return json({ ...(await apkInfo(env, url.origin)), file: "/download/VidPik.apk" }); }
+    if (url.pathname.startsWith("/sponsored/")) return new Response("Not found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "x-robots-tag": "noindex" } });
     if (url.pathname === "/download/VidPik.apk" && (request.method === "GET" || request.method === "HEAD")) {
       const asset = await apkAsset(env, url.origin);
       if (!asset) return new Response("فایل نصبی هنوز روی سایت قرار داده نشده است.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
