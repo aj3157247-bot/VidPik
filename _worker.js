@@ -390,6 +390,115 @@ async function probeSite(label, target) {
 function tokenInfo(request) {
   try { const token = (request.headers.get("authorization") || "").slice(7); return JSON.parse(new TextDecoder().decode(fromB64url(token.split(".")[0]))); } catch { return {}; }
 }
+/* ===================== Sponsored apps (ads for other developers' apps) ===================== */
+const SP_APK_MAX = 50 * 1024 * 1024;
+let spTableReady = false;
+let spCache = { at: 0, value: [] };
+async function ensureSponsoredTable(env) {
+  if (spTableReady) return;
+  const db = getDb(env);
+  if (!db) return;
+  try {
+    await db.prepare("CREATE TABLE IF NOT EXISTS sponsored_apps (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, developer TEXT NOT NULL DEFAULT '', contact TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', icon_url TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT 'store', store_url TEXT NOT NULL DEFAULT '', package_name TEXT NOT NULL DEFAULT '', version TEXT NOT NULL DEFAULT '', apk_key TEXT NOT NULL DEFAULT '', apk_size INTEGER NOT NULL DEFAULT 0, apk_sha256 TEXT NOT NULL DEFAULT '', apk_uploaded_at TEXT NOT NULL DEFAULT '', reviewed INTEGER NOT NULL DEFAULT 0, button_text TEXT NOT NULL DEFAULT 'همین حالا نصب کنید', price_per_click INTEGER NOT NULL DEFAULT 0, daily_click_cap INTEGER NOT NULL DEFAULT 0, placements TEXT NOT NULL DEFAULT '[]', start_day TEXT NOT NULL DEFAULT '', end_day TEXT NOT NULL DEFAULT '', enabled INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)").run();
+    spTableReady = true;
+  } catch {}
+}
+function spPackageFromPlayUrl(raw) {
+  try {
+    const u = new URL(String(raw || "").trim());
+    if (u.protocol !== "https:" || u.hostname !== "play.google.com" || !/^\/store\/apps\/details\/?$/.test(u.pathname)) return null;
+    const id = u.searchParams.get("id") || "";
+    return /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(id) ? id : null;
+  } catch { return null; }
+}
+function spClean(b) {
+  const t = (v, n) => String(v ?? "").trim().slice(0, n);
+  const day = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : "";
+  const num = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
+  const kind = b.kind === "apk" ? "apk" : "store";
+  const c = { name: t(b.name, 60), developer: t(b.developer, 80), contact: t(b.contact, 120), description: t(b.description, 160), icon_url: t(b.icon_url, 500), kind, store_url: "", package_name: "", version: t(b.version, 30), reviewed: b.reviewed ? 1 : 0, button_text: t(b.button_text, 30) || "همین حالا نصب کنید", price_per_click: num(b.price_per_click, 10000000), daily_click_cap: num(b.daily_click_cap, 1000000), start_day: day(b.start_day), end_day: day(b.end_day), enabled: b.enabled ? 1 : 0 };
+  if (!c.name) return { error: "نام اپلیکیشن را وارد کن." };
+  if (c.icon_url) { try { const u = new URL(c.icon_url); if (!/^https?:$/.test(u.protocol)) throw 0; } catch { return { error: "آدرس آیکون باید با http:// یا https:// شروع شود." }; } }
+  if (c.start_day && c.end_day && c.start_day > c.end_day) return { error: "تاریخ پایان قبل از تاریخ شروع است." };
+  const pl = Array.isArray(b.placements) ? b.placements.filter(p => AD_PLACEMENTS.includes(p)) : [];
+  c.placements = JSON.stringify(pl.length ? pl : AD_PLACEMENTS);
+  if (kind === "store") {
+    const pkg = spPackageFromPlayUrl(b.store_url);
+    if (pkg) { c.package_name = pkg; c.store_url = "https://play.google.com/store/apps/details?id=" + encodeURIComponent(pkg); }
+    else if (String(b.store_url || "").trim() || c.enabled) return { error: "لینک باید از گوگل پلی باشد؛ مثل https://play.google.com/store/apps/details?id=com.example.app" };
+  }
+  return { value: c };
+}
+function spHasBytes(u8, text) {
+  const n = text.length, first = text.charCodeAt(0);
+  outer: for (let i = 0, end = u8.length - n; i <= end; i++) {
+    if (u8[i] !== first) continue;
+    for (let j = 1; j < n; j++) if (u8[i + j] !== text.charCodeAt(j)) continue outer;
+    return true;
+  }
+  return false;
+}
+async function spActiveRows(db, onlyId) {
+  const today = new Date().toISOString().slice(0, 10);
+  const r = onlyId ? await db.prepare("SELECT * FROM sponsored_apps WHERE id=? AND enabled=1").bind(onlyId).all() : await db.prepare("SELECT * FROM sponsored_apps WHERE enabled=1 ORDER BY id DESC").all();
+  return (r.results || []).filter(x => (!x.start_day || x.start_day <= today) && (!x.end_day || x.end_day >= today) && (x.kind === "apk" ? (x.apk_key && Number(x.reviewed) === 1) : !!x.store_url));
+}
+async function spCappedIds(db, rows) {
+  const capped = new Set();
+  if (!rows.some(r => r.daily_click_cap > 0)) return capped;
+  const dayStart = new Date().toISOString().slice(0, 10) + "T00:00:00.000Z";
+  const res = await db.prepare("SELECT query_text q, COUNT(*) n FROM analytics_events WHERE event_type='ad_click' AND query_text LIKE 'sp:%' AND created_at>=? GROUP BY query_text").bind(dayStart).all();
+  const m = {}; for (const x of res.results || []) m[x.q] = x.n;
+  for (const r of rows) if (r.daily_click_cap > 0 && (m["sp:" + r.id] || 0) >= r.daily_click_cap) capped.add(r.id);
+  return capped;
+}
+async function sponsoredPublic(env, db) {
+  if (Date.now() - spCache.at < 30000) return spCache.value;
+  await ensureSponsoredTable(env);
+  const rows = await spActiveRows(db);
+  const capped = await spCappedIds(db, rows);
+  const value = rows.filter(r => !capped.has(r.id)).map(r => {
+    let placements = AD_PLACEMENTS; try { const p = JSON.parse(r.placements); if (Array.isArray(p) && p.length) placements = p.filter(x => AD_PLACEMENTS.includes(x)); } catch {}
+    return { id: r.id, name: r.name, developer: r.developer, description: r.description, icon: r.icon_url, kind: r.kind, button: r.button_text, placements, size: r.kind === "apk" ? r.apk_size : 0, version: r.version, weight: Math.max(1, r.price_per_click) };
+  });
+  spCache = { at: Date.now(), value };
+  return value;
+}
+async function sponsoredGo(request, env, url, id) {
+  const db = getDb(env);
+  if (!db) return Response.redirect(url.origin + "/", 302);
+  await ensureSponsoredTable(env);
+  const rows = await spActiveRows(db, id);
+  const r = rows[0];
+  if (!r) return Response.redirect(url.origin + "/", 302);
+  const isGet = request.method === "GET";
+  if (isGet && !/bot|crawler|spider|preview|facebookexternalhit|headless/i.test(request.headers.get("user-agent") || "")) {
+    try {
+      const place = String(url.searchParams.get("p") || "").slice(0, 30);
+      const sidRaw = String(url.searchParams.get("s") || "");
+      let sid = /^[A-Za-z0-9_-]{8,80}$/.test(sidRaw) ? sidRaw : "";
+      if (!sid) { const ip = request.headers.get("cf-connecting-ip") || ""; sid = "ip-" + (env.VIDPIK_ADMIN_SECRET ? b64url((await hmac(env.VIDPIK_ADMIN_SECRET, "go:" + ip)).slice(0, 9)) : "x"); }
+      const key = "sp:" + r.id;
+      const dup = await db.prepare("SELECT 1 x FROM analytics_events WHERE event_type='ad_click' AND query_text=? AND session_id=? AND created_at>=? LIMIT 1").bind(key, sid, isoAgo(30 * 60000)).first();
+      const capped = r.daily_click_cap > 0 ? (await spCappedIds(db, [r])).has(r.id) : false;
+      if (!dup && !capped) {
+        const h = new Headers(request.headers); h.set("x-vidpik-session", sid);
+        await recordEvent(env, "ad_click", new Request(request.url, { headers: h }), { query: key, page: place || "unknown" });
+      }
+    } catch {}
+  }
+  const base = { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "x-content-type-options": "nosniff" };
+  if (r.kind === "store") return new Response(null, { status: 302, headers: { ...base, location: r.store_url, "referrer-policy": "no-referrer" } });
+  const bucket = env.VIDPIK_MEDIA;
+  if (!bucket) return new Response("فضای ذخیره‌سازی فایل در دسترس نیست.", { status: 503, headers: { ...base, "content-type": "text/plain; charset=utf-8" } });
+  const fname = ((String(r.name).replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40)) || ("app-" + r.id)) + ".apk";
+  const headers = { ...base, "content-type": "application/vnd.android.package-archive", "content-disposition": 'attachment; filename="' + fname + '"' };
+  if (!isGet) { const head = await bucket.head(r.apk_key); if (!head) return new Response(null, { status: 404, headers: base }); return new Response(null, { status: 200, headers: { ...headers, "content-length": String(head.size) } }); }
+  const obj = await bucket.get(r.apk_key);
+  if (!obj) return new Response("فایل نصبی پیدا نشد.", { status: 404, headers: { ...base, "content-type": "text/plain; charset=utf-8" } });
+  return new Response(obj.body, { status: 200, headers: { ...headers, "content-length": String(obj.size) } });
+}
+
 async function adminApi(request, env, url) {
   const db = getDb(env);
   const path = url.pathname, method = request.method;
@@ -613,6 +722,75 @@ async function adminApi(request, env, url) {
     await db.prepare("INSERT INTO site_settings(setting_key,setting_value,updated_at) VALUES(?,?,?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=excluded.updated_at").bind("ad_home", value, new Date().toISOString()).run();
     await audit("ads_save:" + (item.enabled ? "on" : "off") + ":" + placements.join("+"));
     return json({ ok: true });
+  }
+
+  /* ---- sponsored apps (other developers' apps) ---- */
+  if (path.startsWith("/api/admin/sponsored")) {
+    await ensureSponsoredTable(env);
+    if (path === "/api/admin/sponsored" && method === "GET") {
+      const range = Math.max(1, Math.min(365, Number(url.searchParams.get("range") || 30)));
+      const since = isoAgo(range * 86400000);
+      const rows = (await db.prepare("SELECT * FROM sponsored_apps ORDER BY id DESC").all()).results || [];
+      const st = await db.prepare("SELECT query_text q, SUM(event_type='ad_impression') i, SUM(event_type='ad_click') c FROM analytics_events WHERE event_type IN ('ad_impression','ad_click') AND query_text LIKE 'sp:%' AND created_at>=? GROUP BY query_text").bind(since).all();
+      const map = {}; for (const x of st.results || []) map[String(x.q)] = x;
+      const items = rows.map(r => { const { apk_key, ...rest } = r; const x = map["sp:" + r.id] || {}; const i = x.i || 0, c = x.c || 0; return { ...rest, has_apk: !!apk_key, impressions: i, clicks: c, ctr: i ? Math.round(c / i * 10000) / 100 : 0, amount: c * (r.price_per_click || 0) }; });
+      return json({ items, range, r2: Boolean(env.VIDPIK_MEDIA), maxApkMb: SP_APK_MAX / 1048576 });
+    }
+    if (path === "/api/admin/sponsored" && method === "POST") {
+      let body = {}; try { body = await request.json(); } catch { return json({ error: "داده‌های ارسالی معتبر نیست." }, 400); }
+      const cl = spClean(body); if (cl.error) return json({ error: cl.error }, 400);
+      const c = cl.value, now = new Date().toISOString(); let id = Number(body.id) || 0;
+      if (id) {
+        const ex = await db.prepare("SELECT id FROM sponsored_apps WHERE id=?").bind(id).first();
+        if (!ex) return json({ error: "این اپلیکیشن پیدا نشد." }, 404);
+        await db.prepare("UPDATE sponsored_apps SET name=?,developer=?,contact=?,description=?,icon_url=?,kind=?,store_url=?,package_name=?,version=?,reviewed=?,button_text=?,price_per_click=?,daily_click_cap=?,placements=?,start_day=?,end_day=?,enabled=?,updated_at=? WHERE id=?")
+          .bind(c.name, c.developer, c.contact, c.description, c.icon_url, c.kind, c.store_url, c.package_name, c.version, c.reviewed, c.button_text, c.price_per_click, c.daily_click_cap, c.placements, c.start_day, c.end_day, c.enabled, now, id).run();
+      } else {
+        const r = await db.prepare("INSERT INTO sponsored_apps(name,developer,contact,description,icon_url,kind,store_url,package_name,version,reviewed,button_text,price_per_click,daily_click_cap,placements,start_day,end_day,enabled,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+          .bind(c.name, c.developer, c.contact, c.description, c.icon_url, c.kind, c.store_url, c.package_name, c.version, c.reviewed, c.button_text, c.price_per_click, c.daily_click_cap, c.placements, c.start_day, c.end_day, c.enabled, now, now).run();
+        id = r.meta?.last_row_id || 0;
+      }
+      spCache.at = 0;
+      await audit("sponsored_save:" + id + ":" + (c.enabled ? "on" : "off"));
+      return json({ ok: true, id });
+    }
+    if (path === "/api/admin/sponsored/delete" && method === "POST") {
+      let body = {}; try { body = await request.json(); } catch {}
+      const id = Number(body.id) || 0;
+      const row = await db.prepare("SELECT id,apk_key FROM sponsored_apps WHERE id=?").bind(id).first();
+      if (!row) return json({ error: "این اپلیکیشن پیدا نشد." }, 404);
+      if (row.apk_key && env.VIDPIK_MEDIA) { try { await env.VIDPIK_MEDIA.delete(row.apk_key); } catch {} }
+      await db.prepare("DELETE FROM sponsored_apps WHERE id=?").bind(id).run();
+      spCache.at = 0;
+      await audit("sponsored_delete:" + id);
+      return json({ ok: true });
+    }
+    if (path === "/api/admin/sponsored/apk" && method === "PUT") {
+      const bucket = env.VIDPIK_MEDIA;
+      if (!bucket) return json({ error: "برای ذخیرهٔ فایل APK باید باکت R2 با نام VIDPIK_MEDIA وصل باشد." }, 503);
+      const id = Number(url.searchParams.get("id")) || 0;
+      const row = await db.prepare("SELECT id,apk_key FROM sponsored_apps WHERE id=?").bind(id).first();
+      if (!row) return json({ error: "اول اپلیکیشن را ذخیره کن، بعد فایل را آپلود کن." }, 404);
+      const declared = Number(request.headers.get("content-length") || 0);
+      if (declared > SP_APK_MAX) return json({ error: "حجم فایل بیشتر از " + (SP_APK_MAX / 1048576) + " مگابایت است." }, 413);
+      const buf = await request.arrayBuffer();
+      if (!buf.byteLength) return json({ error: "فایلی دریافت نشد." }, 400);
+      if (buf.byteLength > SP_APK_MAX) return json({ error: "حجم فایل بیشتر از " + (SP_APK_MAX / 1048576) + " مگابایت است." }, 413);
+      const u8 = new Uint8Array(buf);
+      if (!(u8[0] === 0x50 && u8[1] === 0x4b && u8[2] === 0x03 && u8[3] === 0x04)) return json({ error: "این فایل APK معتبر نیست (ساختار ZIP ندارد)." }, 400);
+      if (!spHasBytes(u8.subarray(Math.max(0, u8.length - 3000000)), "AndroidManifest.xml")) return json({ error: "این فایل شبیه APK اندروید نیست (AndroidManifest.xml پیدا نشد)." }, 400);
+      const digest = await crypto.subtle.digest("SHA-256", buf);
+      const sha = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
+      const key = "sponsored/" + id + "-" + Date.now() + ".apk";
+      await bucket.put(key, buf, { httpMetadata: { contentType: "application/vnd.android.package-archive" } });
+      if (row.apk_key) { try { await bucket.delete(row.apk_key); } catch {} }
+      const now = new Date().toISOString();
+      await db.prepare("UPDATE sponsored_apps SET apk_key=?,apk_size=?,apk_sha256=?,apk_uploaded_at=?,reviewed=0,updated_at=? WHERE id=?").bind(key, buf.byteLength, sha, now, now, id).run();
+      spCache.at = 0;
+      await audit("sponsored_apk:" + id + ":" + buf.byteLength);
+      return json({ ok: true, size: buf.byteLength, sha256: sha });
+    }
+    return json({ error: "مسیر نامعتبر است." }, 404);
   }
 
   /* ---- export / maintenance / system ---- */
@@ -1173,7 +1351,7 @@ const vidpikWorker = {
       if (request.method !== "GET" && request.method !== "HEAD") {
         return new Response("Method Not Allowed", { status: 405, headers: { "allow": "GET, HEAD" } });
       }
-      const body = `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${url.origin}/sitemap.xml\n`;
+      const body = `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /go/\n\nSitemap: ${url.origin}/sitemap.xml\n`;
       return new Response(request.method === "HEAD" ? null : body, {
         status: 200,
         headers: {
@@ -1201,6 +1379,13 @@ const vidpikWorker = {
       const rows=await db.prepare("SELECT id,type,message,reply,status,created_at,replied_at FROM feedback_messages WHERE session_id=? ORDER BY id DESC LIMIT 50").bind(session).all();
       return json({items:rows.results||[]});
     }
+    if (url.pathname === "/api/sponsored" && request.method === "GET") {
+      const sdb = getDb(env);
+      if (!sdb) return json({ apps: [] });
+      try { return json({ apps: await sponsoredPublic(env, sdb) }); } catch { return json({ apps: [] }); }
+    }
+    const goMatch = url.pathname.match(/^\/go\/(\d{1,9})$/);
+    if (goMatch && (request.method === "GET" || request.method === "HEAD")) return sponsoredGo(request, env, url, Number(goMatch[1]));
     if (url.pathname === "/api/ads" && request.method === "GET") {
       const db=getDb(env);
       if (!db) return json({ads:{}});

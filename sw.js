@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "vidpik-static-v5";
+const CACHE_NAME = "vidpik-static-v6";
 const STATIC_FILES = [
   "/",
   "/manifest.webmanifest",
@@ -35,7 +35,8 @@ self.addEventListener("fetch", event => {
     url.origin !== self.location.origin ||
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/download/") ||
-    url.pathname.startsWith("/app/")
+    url.pathname.startsWith("/app/") ||
+    url.pathname.startsWith("/go/")
   ) {
     return;
   }
