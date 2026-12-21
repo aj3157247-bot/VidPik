@@ -448,6 +448,15 @@ async function adminApi(request, env, url) {
     const rows = await db.prepare("SELECT event_type,query_text,country,device,created_at FROM analytics_events WHERE event_type IN ('admin_login','admin_login_failed','admin_action') ORDER BY id DESC LIMIT 40").all();
     return json({ items: rows.results || [] });
   }
+  /* ---- app promo (the "install VidPik" card) ---- */
+  if (path === "/api/admin/app-promo" && method === "GET") { return json(await readAppPromo(db)); }
+  if (path === "/api/admin/app-promo" && method === "PUT") {
+    let body = {}; try { body = await request.json(); } catch { return json({ error: "داده‌های ارسالی معتبر نیست." }, 400); }
+    const value = JSON.stringify(cleanPromo(body));
+    await db.prepare("INSERT INTO site_settings(setting_key,setting_value,updated_at) VALUES(?,?,?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=excluded.updated_at").bind("app_promo", value, new Date().toISOString()).run();
+    await audit("app_promo_save:" + (body.enabled ? "on" : "off"));
+    return json({ ok: true });
+  }
   /* ---- site announcement ---- */
   if (path === "/api/admin/announcement" && method === "GET") {
     const row = await db.prepare("SELECT setting_value FROM site_settings WHERE setting_key='announcement'").first();
@@ -1092,6 +1101,16 @@ async function apkInfo(env, origin) {
   return value;
 }
 
+const APP_PROMO_DEFAULT = { enabled: true, title: "اپلیکیشن ویدپیک را نصب کن", text: "سریع‌تر و راحت‌تر؛ بدون مرورگر، با یک لمس به فیلم‌ها و دانلودهایت برس.", button: "نصب کنید" };
+function cleanPromo(input) {
+  const t = v => String(v ?? "").trim();
+  return { enabled: !!input.enabled, title: t(input.title).slice(0, 80) || APP_PROMO_DEFAULT.title, text: t(input.text).slice(0, 200) || APP_PROMO_DEFAULT.text, button: t(input.button).slice(0, 24) || APP_PROMO_DEFAULT.button };
+}
+async function readAppPromo(db) {
+  if (!db) return { ...APP_PROMO_DEFAULT };
+  try { const row = await db.prepare("SELECT setting_value FROM site_settings WHERE setting_key='app_promo'").first(); if (row) return cleanPromo({ ...APP_PROMO_DEFAULT, ...JSON.parse(row.setting_value) }); } catch {}
+  return { ...APP_PROMO_DEFAULT };
+}
 const vpIconCache = new Map();
 function brandAsset(pathname) {
   const key = VP_ICON_ROUTES[pathname];
@@ -1116,6 +1135,7 @@ const vidpikWorker = {
       h.set("content-security-policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
       return new Response(request.method === "HEAD" ? null : page.body, { status: page.status, headers: h });
     }
+    if (url.pathname === "/api/app-promo" && request.method === "GET") { return json({ promo: await readAppPromo(getDb(env)) }); }
     if (url.pathname === "/api/announcement" && request.method === "GET") {
       let ann = null; const adb = getDb(env);
       if (adb) { try { const row = await adb.prepare("SELECT setting_value FROM site_settings WHERE setting_key='announcement'").first(); if (row) { const a = JSON.parse(row.setting_value); if (a.enabled && a.text) ann = { id: a.id || "", text: a.text, link: a.link || "", linkText: a.linkText || "", tone: a.tone || "info" }; } } catch {} }
