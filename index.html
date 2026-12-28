@@ -927,7 +927,7 @@ const link=bar.querySelector('.ann-link');if(a.link&&/^https?:\/\//i.test(a.link
 bar.querySelector('.ann-x').addEventListener('click',()=>{bar.hidden=true;try{localStorage.setItem('vp_ann_dismissed',a.id||'1')}catch{}});bar.hidden=false}catch{}})();
 /* ===== App download: APK + browser install ===== */
 const vpAppCards=new Set();let vpApkPromise=null;
-function vpIsStandalone(){try{return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true}catch{return false}}
+function vpIsStandalone(){try{return /VidPikApp\//.test(navigator.userAgent)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true}catch{return false}}
 function vpPlatform(){const ua=navigator.userAgent;return /Android/i.test(ua)?'android':/iPhone|iPad|iPod/i.test(ua)?'ios':'desktop'}
 function vpLoadApkInfo(){if(!vpApkPromise)vpApkPromise=fetch('/api/app-info',{cache:'no-store'}).then(r=>r.ok?r.json():{available:false}).catch(()=>({available:false}));return vpApkPromise}
 async function vpCopy(text,okMsg){try{await navigator.clipboard.writeText(text);toast(okMsg)}catch{const t=document.createElement('textarea');t.value=text;document.body.append(t);t.select();try{document.execCommand('copy');toast(okMsg)}catch{toast('کپی نشد؛ آدرس: '+text)}t.remove()}}
@@ -953,7 +953,7 @@ if(compact){btn('راهنمای نصب','secondary-btn',vpOpenAppSheet);return}
 const det=document.createElement('details');det.className='app-steps';det.open=plat==='ios';const sm=document.createElement('summary');sm.textContent='راهنمای نصب';det.append(sm);
 const ol=document.createElement('ol');
 const steps=plat==='ios'?['سایت VidPik را در Safari باز کن.','دکمهٔ Share (مربع با فلش) را بزن.','گزینهٔ «Add to Home Screen» را انتخاب کن و تأیید کن.']:
- ['روی «دانلود اپلیکیشن» بزن تا فایل VidPik.apk دانلود شود.','فایل را از اعلان دانلود یا برنامهٔ «فایل‌ها» باز کن.','اگر اندروید دربارهٔ «نصب از منبع ناشناس» پرسید، اجازهٔ نصب از همین مرورگر را در تنظیمات روشن کن و برگرد.','دکمهٔ «نصب» را بزن. اگر هشدار امنیتی دیدی، فقط وقتی ادامه بده که فایل را از همین سایت گرفته‌ای.','برای اجرا، مرورگر Chrome باید روی گوشی نصب باشد.'];
+ ['روی «دانلود اپلیکیشن» بزن تا فایل VidPik.apk دانلود شود.','فایل را از اعلان دانلود یا برنامهٔ «فایل‌ها» باز کن.','اگر اندروید دربارهٔ «نصب از منبع ناشناس» پرسید، اجازهٔ نصب از همین مرورگر را در تنظیمات روشن کن و برگرد.','دکمهٔ «نصب» را بزن. اگر هشدار امنیتی دیدی، فقط وقتی ادامه بده که فایل را از همین سایت گرفته‌ای.'];
 steps.forEach(t=>{const li=document.createElement('li');li.textContent=t;ol.append(li)});det.append(ol);
 if(plat==='android'){const tip=document.createElement('p');tip.className='app-tip';tip.textContent='اگر دانلود شروع نشد (مثلاً داخل مرورگر تلگرام یا اینستاگرام)، «کپی لینک دانلود» را بزن و در Chrome باز کن.';det.append(tip);
  if(info.available&&info.sha256){const hs=document.createElement('p');hs.className='app-hash';hs.dir='ltr';hs.textContent='SHA-256: '+info.sha256;det.append(hs)}}
