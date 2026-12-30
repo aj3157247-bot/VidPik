@@ -1850,11 +1850,13 @@ const vidpikWorker = {
       if (HLS_RE.test(raw)) return json({ error: "این کیفیت فایل یکپارچه ندارد (HLS). کیفیت دیگری را امتحان کن." }, 415);
       const nativeSave = url.searchParams.get("dl") === "1";
       const fileName = dlSafeName(url.searchParams.get("name") || ("VidPik-" + (url.searchParams.get("quality") || "video")));
-      await recordEvent(env, "download", request);
+      // A resume of an interrupted download is not a new download.
+      const range = request.headers.get("range") || "";
+      if (!range) await recordEvent(env, "download", request);
       try {
         const upstream = await dlFetchRetry(raw, {
           method: request.method,
-          headers: dlUpstreamHeaders(!nativeSave && request.headers.has("range") ? request.headers.get("range") : "", target),
+          headers: dlUpstreamHeaders(range, target),
           redirect: "follow"
         });
         if (!targetOk(target, upstream.url || raw)) {
@@ -1863,7 +1865,7 @@ const vidpikWorker = {
         if (!upstream.ok && upstream.status !== 206) {
           return json({ error: "دریافت فایل ویدیو ناموفق بود (HTTP " + upstream.status + ")." }, 502);
         }
-        if (nativeSave && upstream.status === 206) {
+        if (nativeSave && upstream.status === 206 && !range) {
           try { await upstream.body?.cancel(); } catch {}
           return json({ error: "منبع فقط یک بخش از فایل را برگرداند؛ دانلود کامل ممکن نشد. دوباره تلاش کن." }, 502);
         }
@@ -1879,14 +1881,19 @@ const vidpikWorker = {
           "content-disposition": `attachment; filename="${ascii}.${ext}"; filename*=UTF-8''${encodeURIComponent(fileName)}.${ext}`,
           "cache-control": "no-store, no-transform",
           "x-content-type-options": "nosniff",
-          "accept-ranges": nativeSave ? "none" : (upstream.headers.get("accept-ranges") || "bytes")
+          "accept-ranges": upstream.status === 206 ? "bytes" : (upstream.headers.get("accept-ranges") || "none")
         });
         for (const name of ["content-length", "content-range"]) {
           const value = upstream.headers.get(name);
-          if (value && !(nativeSave && name === "content-range")) headers.set(name, value);
+          if (value) headers.set(name, value);
         }
+        // Android's download manager only resumes a broken download if the response has a stable ETag.
+        const total = upstream.status === 206
+          ? (upstream.headers.get("content-range") || "").match(/\/(\d+)\s*$/)?.[1]
+          : upstream.headers.get("content-length");
+        if (total) headers.set("etag", `"vp-${total}"`);
         return new Response(request.method === "HEAD" ? null : upstream.body, {
-          status: nativeSave ? 200 : upstream.status,
+          status: upstream.status,
           headers
         });
       } catch (error) {
